@@ -1717,6 +1717,9 @@ function setupMenus() {
   inv.onchange = () => { s.invertY = inv.checked; saveSettings(); };
   fpsc.onchange = () => { s.showFps = fpsc.checked; saveSettings(); };
 
+  // أوفرلاي الأداء: F3 أو ?stats=1
+  initPerf();
+
   // كيبورد
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
@@ -1729,6 +1732,7 @@ function setupMenus() {
       else if (G.state === 'playing' && G.nearKiosk) openShop();
     }
     if (e.code === 'Escape' && G.state === 'shop') closeShop();
+    if (e.code === 'F3') { e.preventDefault(); togglePerf(); }
   });
 
   // لمس: نربط الأزرار مرة واحدة، والظهور بيتحكم فيه applyInputMode
@@ -1926,6 +1930,48 @@ function setTxt(el, key, val) {
   el.textContent = val;
 }
 
+// ---------------------------------------------------------------------
+//  أوفرلاي الأداء: متوسط 120 فريم + زمن الفريم + draw calls + مثلثات + الذاكرة
+//  التشغيل: F3 أو ?stats=1
+// ---------------------------------------------------------------------
+const PERF_N = 120;
+function initPerf() {
+  const on = /[?&]stats=1/.test(location.search);
+  // ?bevel=0 بيقفل الشامفر من الأصل (البناء بيحصل بعد السطر ده)
+  if (/[?&]bevel=0/.test(location.search)) window.__NOBEVEL = true;
+  G.perf = { on: on, buf: new Float32Array(PERF_N), i: 0, n: 0, acc: 0,
+             box: document.getElementById('perf'), txt: document.getElementById('perfTxt') };
+  if (G.perf.box) G.perf.box.style.display = on ? 'block' : 'none';
+}
+function togglePerf() {
+  if (!G.perf) return;
+  G.perf.on = !G.perf.on;
+  if (G.perf.box) G.perf.box.style.display = G.perf.on ? 'block' : 'none';
+}
+function perfTick(dt) {
+  const p = G.perf;
+  if (!p || !p.txt) return;
+  p.buf[p.i] = dt;
+  p.i = (p.i + 1) % PERF_N;
+  if (p.n < PERF_N) p.n++;
+  p.acc += dt;
+  if (p.acc < 0.25) return;
+  p.acc = 0;
+  let sum = 0;
+  for (let k = 0; k < p.n; k++) sum += p.buf[k];
+  const avg = sum / Math.max(1, p.n);
+  const st = (G.R && G.R.stats) || { dc: 0, tri: 0 };
+  const mem = (performance.memory && performance.memory.usedJSHeapSize)
+    ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB' : 'n/a';
+  p.txt.textContent =
+    'FPS ' + (avg > 0 ? (1 / avg).toFixed(1) : '0') + '  (avg ' + p.n + 'f)\n' +
+    'frame ' + (avg * 1000).toFixed(2) + ' ms\n' +
+    'draws ' + st.dc + '\n' +
+    'tris ' + Math.round(st.tri / 1000) + 'k\n' +
+    'heap ' + mem + '\n' +
+    'bevel ' + (window.__NOBEVEL ? 'off' : 'on');
+}
+
 function updateHUD(dt) {
   const d = G.dom, p = G.player;
   if (!d || G.state === 'menu') return;
@@ -2120,8 +2166,10 @@ function frame(now) {
     G.A.update(dt, [pp.pos[0], pp.pos[1] + 1.6, pp.pos[2]], pp.yaw);
   }
   G.R.time = G.time;
+  if (G.R.stats) { G.R.stats.dc = 0; G.R.stats.tri = 0; }
   render();
   updateHUD(dt);
+  if (G.perf && G.perf.on) perfTick(dt);
 }
 
 function onResize() {
