@@ -106,7 +106,13 @@ function initGame() {
 
   G.R.initMatUnits();
   // ماتيريال PBR: أطلس واحد للون+الخشونة وواحد للنورمال، بيتحمّل في الخلفية
-  G.R.loadMaterials('tex/mat_color2.webp', 'tex/mat_norm.webp', 8).then((ok) => { G.matsReady = ok; });
+  const loadMats = (tryN) => {
+    G.R.loadMaterials('tex/mat_color.webp', 'tex/mat_norm.webp', 8).then((ok) => {
+      G.matsReady = ok;
+      if (!ok && tryN < 3) setTimeout(() => loadMats(tryN + 1), 1200);
+    });
+  };
+  loadMats(0);
 
   G.A = new AudioEngine();
   G.A.setVolume(G.settings.volume);
