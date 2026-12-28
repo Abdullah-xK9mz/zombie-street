@@ -222,7 +222,7 @@ WORLD.build = function (gl) {
       if (floors > 0) wallGaps(fx, z, fx, z + w, 3.15, h, th, mi.col, ug, { ao: 0.82 });
 
       // غطا الدور الأرضي (كورنيش) — بيكسر الخط الرأسي
-      deco(fx + dir * 0.10, 3.15, z + w / 2, 0.30, 0.22, w, mi.colD, { ao: 0.85 });
+      deco(fx + dir * 0.09, 3.15, z + w / 2, 0.20, 0.15, w, mi.col, { ao: 1.0 });
 
       // الفتحات غاطسة
       for (const g of gg) recess(fx, dir, z + (g.a + g.b) / 2, g.b - g.a, g.y0, g.y1, mi.colD);
@@ -234,9 +234,9 @@ WORLD.build = function (gl) {
       // --- السقف: بلاطة + طنف (parapet) بارتفاع المبنى ---
       const cx = fx + dir * (D / 2);
       deco(cx, h + 0.12, z + w / 2, D, 0.24, w, mi.roof, { ao: 0.8 });
-      deco(fx + dir * 0.16, h + 0.48, z + w / 2, 0.32, 0.72, w, mi.col, { ao: 0.9 });     // طنف الوش
-      deco(cx, h + 0.48, z + 0.16, D, 0.72, 0.32, mi.colD, { ao: 0.9 });                  // جنب
-      deco(cx, h + 0.48, z + w - 0.16, D, 0.72, 0.32, mi.colD, { ao: 0.9 });
+      deco(fx + dir * 0.12, h + 0.30, z + w / 2, 0.24, 0.40, w, mi.col, { ao: 1.0 });     // طنف الوش
+      deco(cx, h + 0.30, z + 0.14, D, 0.40, 0.22, mi.colD, { ao: 1.0 });                  // جنب
+      deco(cx, h + 0.30, z + w - 0.14, D, 0.40, 0.22, mi.colD, { ao: 1.0 });
 
       // --- عنصر رأسي بكامل الارتفاع (سلم/مدخنة/دعامة) ---
       const rv = rand(0, 1);
@@ -583,8 +583,8 @@ WORLD.build = function (gl) {
   pole(-7.4, -2, 7); pole(7.4, 10, 7); pole(-7.4, 22, 7);
   for (let i = 0; i < 3; i++) {
     const z = -2 + i * 12;
-    deco(-7.4, 6.2 - i * 0.15, z + 6, 0.022, 0.022, 12, MC.metalD, { ao: 1 });
-    deco(7.4, 6.2 - i * 0.15, z + 6, 0.022, 0.022, 12, MC.metalD, { ao: 1 });
+    deco(-7.4, 6.2 - i * 0.15, z + 6, 0.012, 0.012, 12, MC.metalD, { ao: 1 });
+    deco(7.4, 6.2 - i * 0.15, z + 6, 0.012, 0.012, 12, MC.metalD, { ao: 1 });
   }
 
   // صندوق قمامة
