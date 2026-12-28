@@ -328,6 +328,13 @@ float noise2(vec2 p){
 void main(){
   if(uClip == 1 && vWorld.y < -0.01) discard;
   if(uMaterial == 2){ o = vec4(vCol, 1.0); return; }
+  if(uMaterial == 4){
+    // سما من الـHDRI: اتجاه الشعاع من الكاميرا
+    vec3 sd = normalize(vWorld - uCam);
+    vec2 su = vec2(atan(sd.z, sd.x) * 0.15915494 + 0.5, acos(clamp(sd.y, -1.0, 1.0)) * 0.31830989);
+    vec3 sc = pow(texture(uSky, su).rgb, vec3(2.2)) * uAmbI;
+    o = vec4(pow(clamp(sc, 0.0, 1.0), vec3(1.0/2.2)), 1.0); return;
+  }
   if(uMaterial == 3){ vec2 uv3 = gl_FragCoord.xy / uRes; o = vec4(texture(uRefl, uv3).rgb, 1.0); return; }
   vec3 N = normalize(vNrm);
   vec3 V = normalize(uCam - vWorld);
@@ -360,7 +367,7 @@ void main(){
   float ao = clamp(vAO, 0.0, 1.0);
   if(uDbg > 2.5 && uDbg < 3.5){ o = vec4(ao, rough, vEmi, 1.0); return; }
   vec3 ambBase = mix(uGndCol, uSkyCol, N.y*0.5+0.5);
-  if(uSkyOn > 0.5){
+  if(false){
     vec2 suv = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
     ambBase = pow(texture(uSky, suv).rgb, vec3(2.2));
   }
@@ -579,7 +586,7 @@ class Renderer {
 
   setCamera(cam) {
     this.cam = cam;
-    M4.perspective(this.proj, cam.fov * Math.PI / 180, this.w / this.h, 0.05, 200);
+    M4.perspective(this.proj, cam.fov * Math.PI / 180, this.w / this.h, 0.05, 420);
     M4.lookAt(this.view, cam.pos, cam.target, cam.up || [0, 1, 0]);
     M4.multiply(this.vp, this.proj, this.view);
     // كاميرا الانعكاس: نفس الكاميرا بس معكوسة حول مستوى الأرض y=0
