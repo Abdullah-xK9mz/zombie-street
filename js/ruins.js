@@ -738,6 +738,71 @@ WORLD.ruinPass = function (ctx) {
   pep.warningSign(-5.4, 29.6, 0.1);
   pep.warningSign(11.2, -6.4, 1.4);
 
+  // ==================================================================
+  //  7) تفاصيل الواجهات: مواسير، تكييفات، عدادات، مظلات، كابلات، بلكونات
+  // ==================================================================
+  const fc = WORLD.ruinFacade(mb, solid, deco, colliders, lights);
+  mb.mat = 0;
+  // الجنب الغربي (x=-8، الوش بيبص +x)
+  {
+    const x = -8, dir = 1;
+    fc.downpipe(x, -30.5, 3.5, dir);
+    fc.downpipe(x, 12.5, 3.3, dir);
+    fc.acBox(x, 2.55, -26.5, dir);
+    fc.acBox(x, 2.45, 1.2, dir);
+    fc.acBox(x, 2.50, 9.6, dir);
+    fc.meterBox(x, 1.55, -19.5, dir);
+    fc.meterBox(x, 1.60, 6.8, dir);
+    fc.dish(x, 3.15, -21.5, dir);
+    fc.balcony(x, 2.30, 13.8, dir, 2.0);
+    fc.patch(x, 1.6, -28.0, dir, 2.2, 1.4, [0.40, 0.37, 0.33]);
+    fc.patch(x, 2.2, -12.5, dir, 1.8, 1.2, [0.34, 0.31, 0.28]);
+    fc.patch(x, 1.2, 4.0, dir, 2.6, 1.6, [0.30, 0.33, 0.30]);
+    fc.awning(x, 3.6, dir, 2.6, false);
+    fc.awning(x, 11.5, dir, 2.2, true);
+  }
+  // الجنب الشرقي (x=8، الوش بيبص -x)
+  {
+    const x = 8, dir = -1;
+    fc.downpipe(x, -31.0, 5.2, dir);
+    fc.downpipe(x, -18.5, 5.0, dir);
+    fc.downpipe(x, 14.5, 3.3, dir);
+    fc.acBox(x, 3.10, -25.0, dir);
+    fc.acBox(x, 3.05, -20.0, dir);
+    fc.acBox(x, 2.45, 2.5, dir);
+    fc.acBox(x, 2.50, 10.0, dir);
+    fc.meterBox(x, 1.60, -27.5, dir);
+    fc.meterBox(x, 1.65, 6.0, dir);
+    fc.dish(x, 3.35, -22.5, dir);
+    fc.dish(x, 2.95, 12.0, dir);
+    fc.balcony(x, 2.35, -28.5, dir, 2.2);
+    fc.patch(x, 1.8, -24.0, dir, 2.4, 1.5, [0.34, 0.32, 0.29]);
+    fc.patch(x, 2.0, 4.5, dir, 2.0, 1.3, [0.33, 0.30, 0.27]);
+    fc.patch(x, 1.4, 9.5, dir, 1.6, 1.1, [0.30, 0.28, 0.25]);
+    fc.awning(x, 0.5, dir, 2.4, true);
+    fc.awning(x, 8.0, dir, 2.0, false);
+  }
+  // كابلات متدلية بين الجنبين
+  fc.cable(-8, 3.35, -26, 8, 3.10, -24, 0.55);
+  fc.cable(-8, 3.25, -12, 8, 3.05, -10, 0.65);
+  fc.cable(-8, 3.30, 4, 8, 3.15, 6, 0.60);
+  fc.cable(-8, 3.20, 14, 8, 3.05, 12, 0.50);
+
+  // ==================================================================
+  //  8) إضاءة داخلية: لمبة بترعش في الدكان + ضوء من فتحة السقف
+  // ==================================================================
+  mb.mat = 0;
+  // لمبة معلقة في الدكان المنهوب
+  deco(-14.5, 2.85, 8, 0.03, 0.7, 0.03, [0.10, 0.10, 0.10], { ao: 1 });
+  deco(-14.5, 2.45, 8, 0.14, 0.18, 0.14, [0.85, 0.80, 0.60], { emi: 1.6, ao: 1 });
+  lights.push({ pos: [-14.5, 2.4, 8], col: [1.0, 0.86, 0.60], radius: 9, power: 2.2, flicker: true });
+  // ضوء نازل من فتحة سقف البيت
+  deco(20, 2.9, 8, 1.2, 0.02, 1.2, [0.55, 0.62, 0.75], { emi: 0.55, ao: 1 });
+  lights.push({ pos: [20, 3.0, 8], col: [0.62, 0.70, 0.85], radius: 11, power: 1.5, flicker: false });
+  // لمبة في المستودع
+  deco(20, 4.3, -24, 0.14, 0.18, 0.14, [0.85, 0.80, 0.60], { emi: 1.4, ao: 1 });
+  lights.push({ pos: [20, 4.2, -24], col: [1.0, 0.84, 0.58], radius: 12, power: 2.0, flicker: true });
+
   // شجيرات
   const bushes = [
     [-6.9, -14], [6.9, -19], [-6.8, 0.5], [6.7, 9], [-7.1, 16], [7.1, 24],
@@ -867,4 +932,105 @@ WORLD.ruinPeople = function (mb, solid, deco, colliders, lights) {
   };
 
   return { bodyBag, shelter, belongings, campfire, lootedShop, warningSign };
+};
+
+// ---------------------------------------------------------------------
+//  تفاصيل الواجهات: مواسير، تكييفات، صناديق عدادات، مظلات، كابلات، رقع
+//  side = -1 يعني الحيطة وشها +x (مباني غرب)، +1 يعني وشها -x (مباني شرق)
+// ---------------------------------------------------------------------
+WORLD.ruinFacade = function (mb, solid, deco, colliders, lights) {
+  const P = 0.06;   // بروز التفاصيل عن الحيطة
+
+  // ماسورة مية/صرف نازلة من السطح
+  const downpipe = (x, z, h, dir) => {
+    mb.mat = 5;
+    mb.cyl(x + dir * P, h / 2, z, 0.075, h, 6, RC.metalD, { ao: 0.85 });
+    // كلاكتين
+    for (const y of [0.7, h * 0.55]) {
+      deco(x + dir * (P + 0.02), y, z, 0.12, 0.06, 0.16, RC.rust, { ao: 0.9 });
+    }
+    // كوع تحت
+    deco(x + dir * (P + 0.10), 0.12, z, 0.24, 0.10, 0.10, RC.metalD, { ao: 0.9 });
+  };
+
+  // مكيف على الحيطة
+  const acBox = (x, y, z, dir) => {
+    mb.mat = 5;
+    deco(x + dir * 0.22, y, z, 0.44, 0.52, 0.80, [0.30, 0.31, 0.33], { ao: 0.9 });
+    deco(x + dir * 0.44, y, z, 0.04, 0.40, 0.66, RC.metalD, { ao: 0.95 });
+    // كتيفة
+    deco(x + dir * 0.20, y - 0.30, z, 0.42, 0.05, 0.10, RC.rust, { ao: 0.9 });
+    // خرطوم نحاسي
+    deco(x + dir * 0.16, y - 0.34, z + 0.34, 0.30, 0.05, 0.05, [0.42, 0.28, 0.14], { ao: 0.95 });
+  };
+
+  // صندوق عدادات/كهرباء
+  const meterBox = (x, y, z, dir) => {
+    mb.mat = 5;
+    deco(x + dir * 0.10, y, z, 0.20, 0.46, 0.34, [0.26, 0.27, 0.25], { ao: 0.9 });
+    deco(x + dir * 0.21, y, z, 0.03, 0.34, 0.24, [0.14, 0.15, 0.14], { ao: 0.95 });
+  };
+
+  // مظلة محل (بعضها متكسر)
+  const awning = (x, z, dir, w, broken) => {
+    mb.mat = 0;
+    const c = broken ? [0.30, 0.20, 0.16] : [0.22, 0.30, 0.26];
+    if (broken) {
+      deco(x + dir * 0.55, 2.35, z, 1.05, 0.06, w * 0.55, c, { rotZ: dir * 0.55, ao: 0.85 });
+      deco(x + dir * 0.95, 1.85, z + w * 0.30, 0.05, 0.9, 0.05, RC.metalD, { rotX: 0.2, ao: 0.9 });
+    } else {
+      deco(x + dir * 0.60, 2.55, z, 1.15, 0.06, w, c, { rotZ: dir * 0.22, ao: 0.85 });
+      for (let i = 0; i < 3; i++) {
+        deco(x + dir * 1.05, 2.32, z - w / 2 + 0.2 + i * (w - 0.4) / 2, 0.05, 0.6, 0.05, RC.metalD, { ao: 0.9 });
+      }
+    }
+  };
+
+  // رقعة محارة/إصلاح بلون مختلف
+  const patch = (x, y, z, dir, w, h, col) => {
+    mb.mat = 0;
+    deco(x + dir * 0.025, y, z, 0.03, h, w, col, { ao: 0.95 });
+    // حواف الرقعة
+    deco(x + dir * 0.035, y + h / 2, z, 0.02, 0.04, w, [0.28, 0.26, 0.24], { ao: 1 });
+    deco(x + dir * 0.035, y - h / 2, z, 0.02, 0.04, w, [0.28, 0.26, 0.24], { ao: 1 });
+  };
+
+  // كابل متدلي بين حيطتين (شكل حبل)
+  const cable = (x0, y0, z0, x1, y1, z1, sag) => {
+    mb.mat = 0;
+    const N = 7;
+    let px = x0, py = y0, pz = z0;
+    for (let i = 1; i <= N; i++) {
+      const t = i / N;
+      const nx = x0 + (x1 - x0) * t;
+      const nz = z0 + (z1 - z0) * t;
+      const ny = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag;
+      const dx = nx - px, dy = ny - py, dz = nz - pz;
+      const len = Math.hypot(dx, dy, dz);
+      deco((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2, len, 0.035, 0.035, [0.09, 0.09, 0.10],
+        { rotY: Math.atan2(dx, dz), rotX: -Math.asin(dy / Math.max(len, 0.001)), ao: 1 });
+      px = nx; py = ny; pz = nz;
+    }
+  };
+
+  // طبق دش + حديدة
+  const dish = (x, y, z, dir) => {
+    mb.mat = 5;
+    deco(x + dir * 0.30, y, z, 0.10, 0.10, 0.10, RC.metalD, { ao: 0.9 });
+    deco(x + dir * 0.45, y + 0.05, z, 0.06, 0.62, 0.62, [0.42, 0.42, 0.40],
+      { rotZ: dir * 0.55, ao: 0.9 });
+  };
+
+  // بلكونة صغيرة بحديد
+  const balcony = (x, y, z, dir, w) => {
+    mb.mat = 1;
+    deco(x + dir * 0.55, y, z, 1.1, 0.12, w, RC.concreteD, { ao: 0.85 });
+    mb.mat = 5;
+    for (let i = 0; i <= 6; i++) {
+      deco(x + dir * 1.05, y + 0.45, z - w / 2 + i * w / 6, 0.04, 0.9, 0.04, RC.rust, { ao: 0.9 });
+    }
+    deco(x + dir * 1.05, y + 0.88, z, 0.06, 0.05, w, RC.rust, { ao: 0.9 });
+  };
+
+  return { downpipe, acBox, meterBox, awning, patch, cable, dish, balcony };
 };
