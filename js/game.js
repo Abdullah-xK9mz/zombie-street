@@ -459,7 +459,7 @@ function newGame() {
   G.recoilKick = 0; G.recoilPitch = 0; G.recoilYaw = 0; G.spreadHeat = 0;
   G.zombies = []; G.pickups = []; G.particles = []; G.tracers = [];
   G.decals = []; G.floats = [];
-  G.waves = { round: 0, state: 'intermission', toSpawn: 0, spawnT: 0, interT: 4.5, queue: [] };
+  G.waves = { round: 0, state: 'intermission', toSpawn: 0, spawnT: 0, interT: 1.2, queue: [] };
   G.score = 0; G.points = 600; G.kills = 0; G.headshots = 0; G.shots = 0; G.hits = 0;
   G.gate = { open: false, t: 0 };
   G.shopOpen = false;
@@ -1052,16 +1052,18 @@ function hurtPlayer(dmg, from) {
 function updateWaves(dt) {
   const w = G.waves;
   if (G.state !== 'playing') return;
+  // الزمن الحقيقي: لو الفريم بطيء (كارت ضعيف) اللعبة ما تتباطأش والزومبي يظهر في وقته
+  const rdt = Math.min(G.rawDt || dt, 0.5);
 
   if (w.state === 'intermission') {
-    w.interT -= dt;
+    w.interT -= rdt;
     if (w.interT <= 0) startRound();
     return;
   }
 
   if (w.state === 'active') {
     if (w.toSpawn > 0) {
-      w.spawnT -= dt;
+      w.spawnT -= rdt;
       if (w.spawnT <= 0 && aliveZombies() < w.maxAlive) {
         const type = w.queue.pop();
         if (type) {
@@ -1099,7 +1101,7 @@ function startRound() {
   w.toSpawn = w.queue.length;
   w.interval = Math.max(0.28, 1.15 - r * 0.045);
   w.maxAlive = Math.min(14, 6 + Math.floor(r * 1.2));
-  w.spawnT = 0.4;
+  w.spawnT = 0.05;   // أول زومبي يطلع على طول
   w.state = 'active';
   G.A.waveStart();
   showBanner('الموجة ' + r, r % 5 === 0 ? 'وحش ضخم جاي' : count + ' زومبي');
@@ -2135,6 +2137,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!lastT) lastT = now;
   const rawDt = (now - lastT) / 1000;   // زمن الفريم الحقيقي قبل أي تثبيت
+  G.rawDt = rawDt;
   let dt = rawDt;
   lastT = now;
   if (dt > 0.06) dt = 0.06;
