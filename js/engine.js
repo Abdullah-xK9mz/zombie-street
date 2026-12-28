@@ -296,6 +296,8 @@ uniform float uMatScale[8];
 out vec4 o;
 uniform vec3 uCam;
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol;
+uniform sampler2D uSky;
+uniform float uSkyOn, uAmbI;
 uniform vec3 uFogCol; uniform float uFogDensity;
 uniform vec3 uFlashPos, uFlashDir, uFlashCol;
 uniform float uFlashOn, uFlashInner, uFlashOuter;
@@ -357,7 +359,12 @@ void main(){
   if(uDbg > 1.5 && uDbg < 2.5){ o = vec4(pow(clamp(albedo,0.0,1.0), vec3(1.0/2.2)), 1.0); return; }
   float ao = clamp(vAO, 0.0, 1.0);
   if(uDbg > 2.5 && uDbg < 3.5){ o = vec4(ao, rough, vEmi, 1.0); return; }
-  vec3 amb = mix(uGndCol, uSkyCol, N.y*0.5+0.5) * ao;
+  vec3 ambBase = mix(uGndCol, uSkyCol, N.y*0.5+0.5);
+  if(uSkyOn > 0.5){
+    vec2 suv = vec2(atan(N.z, N.x) * 0.15915494 + 0.5, acos(clamp(N.y, -1.0, 1.0)) * 0.31830989);
+    ambBase = pow(texture(uSky, suv).rgb, vec3(2.2));
+  }
+  vec3 amb = ambBase * ao * uAmbI;
   float ndl = max(dot(N, uSunDir), 0.0);
   vec3 ambT = albedo * amb;
   vec3 sunT = albedo * uSunCol * ndl * ao;
@@ -565,6 +572,7 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.uMatOn, 0.0);
     if (u.uExposure) gl.uniform1f(u.uExposure, 1.12);
+    if (u.uAmbI) gl.uniform1f(u.uAmbI, 1.35);
     if (u.uDbg) gl.uniform1f(u.uDbg, DBGMAP[(new URLSearchParams(location.search).get('dbg') || '')] || 0.0);
     gl.uniform1fv(u.uMatScale, MAT_SCALE);
   }
@@ -598,10 +606,10 @@ class Renderer {
   loadMaterials(urlC, urlN, layers) {
     const gl = this.gl;
     const N = layers || 8;
-    const S = 256;
     const make = (url) => new Promise((res) => {
       const img = new Image();
       img.onload = () => {
+        const S = Math.max(1, Math.round(img.height / N));   // مقاس البلاطة من الأطلس نفسه
         const t = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
         gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, S, S, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -638,6 +646,34 @@ class Renderer {
       gl.uniform1fv(u.uMatScale, MAT_SCALE);
       this.matReady = true;
       return true;
+    });
+  }
+
+  // سماء حقيقية (HDRI متحوّل لـequirect صغير) للضوء المحيط
+  loadSky(url) {
+    const gl = this.gl;
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        const u = this.pMain.u;
+        gl.useProgram(this.pMain.prog);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.uniform1i(u.uSky, 3);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1f(u.uSkyOn, 1.0);
+        this.skyTex = t;
+        res(true);
+      };
+      img.onerror = () => res(false);
+      img.src = url;
     });
   }
 
