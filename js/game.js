@@ -36,10 +36,10 @@ const WEAPONS = [
 
 // أنواع الزومبي
 const ZTYPES = {
-  walker: { hp: 100, speed: 1.55, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6 },
-  runner: { hp: 65, speed: 3.35, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5 },
-  brute: { hp: 420, speed: 1.15, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1 },
-  boss: { hp: 2200, speed: 1.35, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9 }
+  walker: { hp: 100, speed: 1.22, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6 },
+  runner: { hp: 65, speed: 2.65, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5 },
+  brute: { hp: 420, speed: 0.95, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1 },
+  boss: { hp: 2200, speed: 1.12, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9 }
 };
 
 // ---------------------------------------------------------------------
@@ -878,6 +878,10 @@ function updateZombies(dt) {
         z.inst.loop = want !== 'Death';
         z.inst.play(clip, want === 'Death' ? 12 : 8);
       }
+      // سرعة الأنيميشن تتبع سرعة الحركة عشان الرجل ما تزحفش على الأرض
+      if (want === 'Walk') z.inst.rate = clamp(spd2 / 1.02, 0.55, 1.75);
+      else if (want === 'Run') z.inst.rate = clamp(spd2 / 2.25, 0.6, 1.7);
+      else z.inst.rate = 1;
       z.inst.update(dt, G.R.gl);
     }
 
