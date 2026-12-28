@@ -197,7 +197,8 @@ class MeshBuilder {
       return [cx + x * cyr + z1 * syr, cy + y1, cz - x * syr + z1 * cyr];
     };
     // شامفر على كل حافة حادة: 1-2 سم، وبيصغر تلقائي مع القطع الصغيرة
-    const bv = o.bevel === undefined ? Math.min(0.016, Math.min(sx, sy, sz) * 0.15) : o.bevel;
+    const noBv = (typeof window !== 'undefined' && window.__NOBEVEL);
+    const bv = noBv ? 0 : (o.bevel === undefined ? Math.min(0.016, Math.min(sx, sy, sz) * 0.15) : o.bevel);
     const ax = hx - bv, ay = hy - bv, az = hz - bv;
     if (o.noBevel || !(bv > 0.0035) || ax <= 0.002 || ay <= 0.002 || az <= 0.002) {
       const q = [
@@ -558,6 +559,7 @@ class Renderer {
     this.proj = M4.create();
     this.time = 0;
     this.bgCol = [0.165, 0.185, 0.235];
+    this.stats = { dc: 0, tri: 0 };   // عدادات الأداء: draw calls ومثلثات في الفريم
   }
 
   init() {
@@ -872,6 +874,7 @@ class Renderer {
     if (o.raw) { gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); }
     gl.bindVertexArray(mesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    this.stats.dc++; this.stats.tri += mesh.count / 3;
     gl.bindVertexArray(null);
     if (o.raw) { gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
   }
@@ -906,6 +909,7 @@ class Renderer {
     gl.bindVertexArray(prim.vao);
     if (prim.indexed) gl.drawElements(gl.TRIANGLES, prim.count, gl.UNSIGNED_INT, 0);
     else gl.drawArrays(gl.TRIANGLES, 0, prim.count);
+    this.stats.dc++; this.stats.tri += prim.count / 3;
     gl.bindVertexArray(null);
   }
 
@@ -925,6 +929,7 @@ class Renderer {
     batch.flush();
     gl.bindVertexArray(batch.vao);
     gl.drawArrays(gl.TRIANGLES, 0, batch.count);
+    this.stats.dc++; this.stats.tri += batch.count / 3;
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
