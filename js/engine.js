@@ -359,14 +359,19 @@ void main(){
   if(uDbg > 2.5 && uDbg < 3.5){ o = vec4(ao, rough, vEmi, 1.0); return; }
   vec3 amb = mix(uGndCol, uSkyCol, N.y*0.5+0.5) * ao;
   float ndl = max(dot(N, uSunDir), 0.0);
-  vec3 col = albedo * (amb + uSunCol*ndl*ao);
+  vec3 ambT = albedo * amb;
+  vec3 sunT = albedo * uSunCol * ndl * ao;
+  vec3 col = ambT + sunT;
   vec3 H = normalize(uSunDir + V);
   float sp = mix(130.0, 8.0, clamp(rough, 0.0, 1.0));
-  col += uSunCol * pow(max(dot(N,H),0.0), sp) * uShiny * ndl * (1.55 - rough) * 0.9;
+  vec3 specT = uSunCol * pow(max(dot(N,H),0.0), sp) * uShiny * ndl * (1.55 - rough) * 0.9;
+  col += specT;
+  vec3 flashT = vec3(0.0), emiT = vec3(0.0);
   if(uFlashOn > 0.0){
     vec3 Lv = uFlashPos - vWorld; float d = length(Lv); vec3 L = Lv/max(d,0.001);
     float cone = smoothstep(uFlashOuter, uFlashInner, dot(-L, uFlashDir));
-    float atten = 1.0/(1.0 + 0.05*d + 0.028*d*d);
+    float atten = 1.0/(1.0 + 0.08*d + 0.050*d*d);
+    flashT += albedo * uFlashCol * cone * atten * max(dot(N,L),0.0) * ao * uFlashOn;
     col += albedo * uFlashCol * cone * atten * max(dot(N,L),0.0) * ao * uFlashOn;
     vec3 Hf = normalize(L+V);
     col += uFlashCol * pow(max(dot(N,Hf),0.0), 26.0) * uShiny * cone * atten * uFlashOn * 0.45;
@@ -383,7 +388,8 @@ void main(){
     float atten = clamp(1.0 - d/16.0, 0.0, 1.0); atten *= atten;
     col += albedo * vec3(1.0,0.72,0.32) * uMuzI * atten * max(dot(N,L),0.0);
   }
-  col += albedo * vEmi;
+  emiT = albedo * vEmi;
+  col += emiT;
   col += albedo * uVM * (0.65 + 0.35*N.y);
   if(uMaterial == 1){
     vec2 uv = gl_FragCoord.xy / uRes;
@@ -409,6 +415,11 @@ void main(){
   float f = 1.0 - exp(-fd*fd*dist*dist);
   col = mix(col, uFogCol, clamp(f, 0.0, 1.0));
   col += uAdd;
+  if(uDbg > 6.5 && uDbg < 13.5){
+    int dm = int(uDbg + 0.5);
+    vec3 t = dm==7 ? sunT : (dm==8 ? specT : (dm==9 ? ambT : (dm==10 ? flashT : (dm==11 ? emiT : vec3(f)))));
+    o = vec4(pow(clamp(t, 0.0, 1.0), vec3(1.0/2.2)), 1.0); return;
+  }
   // تعريض + ACES tone mapping + جاما
   col *= uExposure;
   col = aces(col);
@@ -433,6 +444,10 @@ void main(){ o = vCol; }`;
 // ---------------------------------------------------------------------
 //  4) الرسم: برنامجين + مخزن انعكاس + رسم
 // ---------------------------------------------------------------------
+const DBGMAP = {
+  mat: 1, alb: 2, ao: 3, mid: 4, tex: 5, vc: 6,
+  sun: 7, spec: 8, amb: 9, flash: 10, emi: 11, fog: 12
+};
 const MAT_SCALE = new Float32Array([1.55, 1.75, 1.35, 2.30, 1.25, 1.10, 2.60, 1.45]);
 
 class Renderer {
@@ -550,7 +565,7 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.uMatOn, 0.0);
     if (u.uExposure) gl.uniform1f(u.uExposure, 1.12);
-    if (u.uDbg) gl.uniform1f(u.uDbg, (function(){const d=new URLSearchParams(location.search).get('dbg');return d==='mat'?1.0:(d==='alb'?2.0:(d==='ao'?3.0:(d==='mid'?4.0:(d==='tex'?5.0:(d==='vc'?6.0:0.0)))));})());
+    if (u.uDbg) gl.uniform1f(u.uDbg, DBGMAP[(new URLSearchParams(location.search).get('dbg') || '')] || 0.0);
     gl.uniform1fv(u.uMatScale, MAT_SCALE);
   }
 
@@ -806,7 +821,7 @@ class Renderer {
 }
 const WHITE = [1, 1, 1];
 const NO_LIGHT = [0, 0, 0];
-const VM_LIGHT = [1.5, 1.4, 1.3];
+const VM_LIGHT = [2.2, 2.1, 1.95];
 
 // ---------------------------------------------------------------------
 //  5) دفعة مربعات: جزيئات، طلقات، وميض، بقع دم
