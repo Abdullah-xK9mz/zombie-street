@@ -122,10 +122,11 @@ WORLD.build = function (gl) {
     const c = o.col || MC.plaster;
     const op = o.openings || {};
     const y0 = o.y0 || 0;
-    wallGaps(x0, z0, x1, z0, y0, h, th, c, op.n, o.wo);   // شمال
-    wallGaps(x0, z1, x1, z1, y0, h, th, c, op.s, o.wo);   // جنوب
-    wallGaps(x0, z0, x0, z1, y0, h, th, c, op.w, o.wo);   // غرب
-    wallGaps(x1, z0, x1, z1, y0, h, th, c, op.e, o.wo);   // شرق
+    const sk = o.skip || {};   // حيطة بتتبني بره (كتلة الشارع)
+    if (!sk.n) wallGaps(x0, z0, x1, z0, y0, h, th, c, op.n, o.wo);   // شمال
+    if (!sk.s) wallGaps(x0, z1, x1, z1, y0, h, th, c, op.s, o.wo);   // جنوب
+    if (!sk.w) wallGaps(x0, z0, x0, z1, y0, h, th, c, op.w, o.wo);   // غرب
+    if (!sk.e) wallGaps(x1, z0, x1, z1, y0, h, th, c, op.e, o.wo);   // شرق
     // إطارات الفتحات
     const fc = o.frameCol || MC.woodD;
     for (const g of (op.n || [])) frame(x0, z0, x1, z0, th, g, y0, fc);
@@ -150,6 +151,109 @@ WORLD.build = function (gl) {
     }
     if (o.ceiling) {
       solid((x0 + x1) / 2, h + 0.15, (z0 + z1) / 2, x1 - x0 + th, 0.3, z1 - z0 + th, o.ceilCol || MC.concreteD, { ao: 0.75 });
+    }
+  };
+
+
+  // ------------------------------------------------------------------
+  //  كتلة الشارع: صف مبانٍ بأحجام وأدوار مختلفة بدل حيطة واحدة طويلة
+  //  X = خط الشارع، dir = +1 للمباني الشرقية (وشها -x) و -1 للغربية
+  // ------------------------------------------------------------------
+  const FACADE_MATS = [
+    { m: 3, col: MC.brick,     colD: MC.brickDark,  roof: MC.concreteD },
+    { m: 2, col: MC.plaster,   colD: MC.plasterD,   roof: MC.concreteD },
+    { m: 1, col: MC.concrete,  colD: MC.concreteD,  roof: MC.concreteD }
+  ];
+
+  // فتحة غاطسة: حلق بعمق + ضلمة جوه
+  const recess = (fx, dir, zc, gw, gy0, gy1, colD) => {
+    const d = 0.34;
+    deco(fx + dir * d, (gy0 + gy1) / 2, zc, 0.06, gy1 - gy0, gw, [0.030, 0.030, 0.034], { ao: 0.5 });
+    deco(fx + dir * (d / 2), gy1, zc, d, 0.07, gw, colD, { ao: 0.62 });
+    deco(fx + dir * (d / 2), gy0, zc, d, 0.07, gw, colD, { ao: 0.62 });
+    deco(fx + dir * (d / 2), (gy0 + gy1) / 2, zc - gw / 2, d, gy1 - gy0, 0.07, colD, { ao: 0.62 });
+    deco(fx + dir * (d / 2), (gy0 + gy1) / 2, zc + gw / 2, d, gy1 - gy0, 0.07, colD, { ao: 0.62 });
+  };
+
+  const facadeRow = (X, dir, zA, zB) => {
+    let z = zA;
+    let guard = 0;
+    while (z < zB - 3.4 && guard++ < 24) {
+      const w = Math.min(zB - z, 4.4 + rand(0, 3.4));
+      if (w < 3.4) break;
+      const mi = FACADE_MATS[randInt(0, FACADE_MATS.length - 1)];
+      const floors = randInt(0, 2);                 // 0 = دور واحد، 2 = 3 أدوار
+      const h = 3.15 + floors * 2.95;
+      const sb = rand(0, 0.24);                     // انسحاب بسيط عن خط الشارع
+      const fx = X + dir * sb;                      // وش المبنى
+      const D = 6.5 + rand(0, 3);                   // عمق المبنى
+      const th = 0.42;
+      mb.mat = mi.m;
+
+      // --- الوش: الدور الأرضي + الأدوار العليا ---
+      const gg = [], ug = [];
+      // باب + شباك محل
+      const doorW = 1.05, doorH = 2.10;
+      const dz = z + 0.9 + rand(0, Math.max(0.1, w - 2.6));
+      gg.push({ a: dz - z, b: dz - z + doorW, y0: 0, y1: doorH });
+      if (w > 5.4) {
+        const wz = dz + doorW + 0.9;
+        if (wz + 1.6 < z + w - 0.5) gg.push({ a: wz - z, b: wz - z + 1.6, y0: 0.95, y1: 2.35 });
+      }
+      // شبابيك الأدوار
+      for (let f = 0; f < floors; f++) {
+        const y0 = 3.15 + f * 2.95 + 0.95;
+        const n = w > 6 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const wz = z + (w / (n + 1)) * (k + 1);
+          ug.push({ a: wz - z - 0.55, b: wz - z + 0.55, y0, y1: y0 + 1.35 });
+        }
+      }
+      wallGaps(fx, z, fx, z + w, 0, 3.15, th, mi.col, gg, { ao: 0.82 });
+      if (floors > 0) wallGaps(fx, z, fx, z + w, 3.15, h, th, mi.col, ug, { ao: 0.82 });
+
+      // غطا الدور الأرضي (كورنيش) — بيكسر الخط الرأسي
+      deco(fx + dir * 0.10, 3.15, z + w / 2, 0.30, 0.22, w, mi.colD, { ao: 0.85 });
+
+      // الفتحات غاطسة
+      for (const g of gg) recess(fx, dir, z + (g.a + g.b) / 2, g.b - g.a, g.y0, g.y1, mi.colD);
+      for (const g of ug) recess(fx, dir, z + (g.a + g.b) / 2, g.b - g.a, g.y0, g.y1, mi.colD);
+      // حواف الشبابيك (حلية تحت)
+      for (const g of gg) if (g.y0 > 0.3) deco(fx + dir * 0.09, g.y0 - 0.06, z + (g.a + g.b) / 2, 0.22, 0.09, g.b - g.a + 0.16, MC.concreteD, { ao: 0.9 });
+      for (const g of ug) deco(fx + dir * 0.09, g.y0 - 0.06, z + (g.a + g.b) / 2, 0.22, 0.09, g.b - g.a + 0.16, MC.concreteD, { ao: 0.9 });
+
+      // --- السقف: بلاطة + طنف (parapet) بارتفاع المبنى ---
+      const cx = fx + dir * (D / 2);
+      deco(cx, h + 0.12, z + w / 2, D, 0.24, w, mi.roof, { ao: 0.8 });
+      deco(fx + dir * 0.16, h + 0.48, z + w / 2, 0.32, 0.72, w, mi.col, { ao: 0.9 });     // طنف الوش
+      deco(cx, h + 0.48, z + 0.16, D, 0.72, 0.32, mi.colD, { ao: 0.9 });                  // جنب
+      deco(cx, h + 0.48, z + w - 0.16, D, 0.72, 0.32, mi.colD, { ao: 0.9 });
+
+      // --- عنصر رأسي بكامل الارتفاع (سلم/مدخنة/دعامة) ---
+      const rv = rand(0, 1);
+      if (rv < 0.30) {
+        // بئر سلم: بوكس أعلى من السطح
+        const sw = 1.7, sz = z + w * (rand(0, 1) < 0.5 ? 0.28 : 0.72);
+        deco(fx + dir * 1.3, (h + 1.5) / 2, sz, 2.6, h + 1.5, sw, mi.colD, { ao: 0.8 });
+        deco(fx + dir * 1.3, h + 1.55, sz, 2.9, 0.14, sw + 0.3, mi.roof, { ao: 0.85 });
+      } else if (rv < 0.55) {
+        // مدخنة
+        deco(fx + dir * 2.0, (h + 2.2) / 2, z + w * 0.7, 0.7, h + 2.2, 0.7, mi.colD, { ao: 0.85 });
+      } else if (rv < 0.72) {
+        // دعامة على الوش
+        deco(fx + dir * 0.28, h / 2, z + 0.22, 0.55, h, 0.7, mi.colD, { ao: 0.8 });
+      }
+
+      z += w;
+
+      // --- حارة ضيقة بين مبنيين + مبنى في الخلف يبان من الفتحة ---
+      if (z < zB - 6 && rand(0, 1) < 0.30) {
+        const aw = 1.7 + rand(0, 0.8);
+        const bh = 4.2 + rand(0, 3.2);
+        deco(fx + dir * (2.6 + 1.2), bh / 2, z + aw / 2, 4.0, bh, aw + 2.4, mi.colD, { ao: 0.72 });
+        deco(fx + dir * 2.2, 0.03, z + aw / 2, 2.2, 0.06, aw, MC.asphalt2, { ao: 0.9 });
+        z += aw;
+      }
     }
   };
 
@@ -188,7 +292,7 @@ WORLD.build = function (gl) {
   mb.mat = 3;   // طوب أحمر
   // الجدران الخارجية بفتحات (باب على الشارع + شبابيك)
   room(NW.x0, NW.z0, NW.x1, NW.z1, NW.h, {
-    col: MC.brick, th: 0.4, ceiling: false,
+    col: MC.brick, th: 0.4, ceiling: false, skip: { e: true },
     openings: {
       e: [ { a: 4.0, b: 5.6, y0: 0, y1: 2.3 },       // باب على الشارع
            { a: 1.0, b: 2.6, y0: 1.1, y1: 2.1 },      // شباك
@@ -215,7 +319,7 @@ WORLD.build = function (gl) {
   const NE = { x0: 8, z0: -33, x1: 32, z1: -17, h: 5.4 };
   mb.mat = 1;   // خرسانة
   room(NE.x0, NE.z0, NE.x1, NE.z1, NE.h, {
-    col: MC.concrete, th: 0.45, ceiling: true, ceilCol: MC.metalD,
+    col: MC.concrete, th: 0.45, ceiling: true, ceilCol: MC.metalD, skip: { w: true },
     openings: {
       w: [ { a: 5.0, b: 8.0, y0: 0, y1: 3.0 } ],      // بوابة كبيرة على الشارع
       s: [ { a: 6.0, b: 9.0, y0: 0, y1: 2.4 },       // باب على الشارع العرضي
@@ -224,6 +328,8 @@ WORLD.build = function (gl) {
     },
     wo: { ao: 0.8 }
   });
+  // كتلة الشارع الشرقية (وشها على -x)
+  facadeRow(NE.x0, 1, NE.z0, NE.z1);
   // ممر عالي على الحيطة الشمالية + سلم
   solid(20, 3.1, NE.z0 + 1.6, 22, 0.25, 2.6, MC.metal, { ao: 0.9 });   // الممر
   for (let i = 0; i < 8; i++) {                                        // درج
@@ -243,7 +349,7 @@ WORLD.build = function (gl) {
   const SW = { x0: -32, z0: -4, x1: -8, z1: 16, h: 3.4 };
   mb.mat = 2;   // محارة
   room(SW.x0, SW.z0, SW.x1, SW.z1, SW.h, {
-    col: MC.plaster, th: 0.35, ceiling: true, ceilCol: MC.woodD,
+    col: MC.plaster, th: 0.35, ceiling: true, ceilCol: MC.woodD, skip: { e: true },
     openings: {
       e: [ { a: 3.0, b: 5.4, y0: 0, y1: 2.4 },       // باب
            { a: 7.0, b: 11.0, y0: 0.9, y1: 2.3 },     // شباك المحل الكبير
@@ -253,6 +359,8 @@ WORLD.build = function (gl) {
     },
     wo: { ao: 0.85 }
   });
+  // كتلة الشارع الغربية (وشها على +x)
+  facadeRow(SW.x1, -1, SW.z0, SW.z1);
   // فاصل داخلي
   wallGaps(-20, -4.4, -20, 16.4, 0, SW.h, 0.25, MC.plasterD,
     [{ a: 5.0, b: 6.4, y0: 0, y1: 2.2 }], { ao: 0.8 });
@@ -266,7 +374,7 @@ WORLD.build = function (gl) {
   const SE = { x0: 8, z0: -4, x1: 32, z1: 16, h: 3.4 };
   mb.mat = 3;   // طوب أحمر
   room(SE.x0, SE.z0, SE.x1, SE.z1, SE.h, {
-    col: MC.brick, th: 0.35, ceiling: true, ceilCol: MC.woodD,
+    col: MC.brick, th: 0.35, ceiling: true, ceilCol: MC.woodD, skip: { w: true },
     openings: {
       w: [ { a: 2.5, b: 4.2, y0: 0, y1: 2.3 },
            { a: 6.5, b: 8.0, y0: 1.1, y1: 2.2 },
@@ -277,6 +385,7 @@ WORLD.build = function (gl) {
     },
     wo: { ao: 0.85 }
   });
+  facadeRow(SE.x0, 1, SE.z0, SE.z1);
   wallGaps(20, -3.6, 20, 16.4, 0, SE.h, 0.25, MC.brickDark,
     [{ a: 4.0, b: 5.4, y0: 0, y1: 2.2 }], { ao: 0.8 });
   // درج خارجي على السطح (بره الحيطة الشرقية)
