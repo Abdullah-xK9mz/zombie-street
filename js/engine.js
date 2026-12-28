@@ -310,7 +310,12 @@ uniform sampler2D uRefl;
 uniform vec2 uRes;
 uniform float uReflStr;
 uniform float uTime;
+uniform float uExposure;
 uniform int uClip;
+vec3 aces(vec3 x){
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x*(a*x + b))/(x*(c*x + d) + e), 0.0, 1.0);
+}
 float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float noise2(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -387,10 +392,14 @@ void main(){
     if(N.y < 0.65) col *= mix(0.70, 1.0, smoothstep(0.0, 1.9, vWorld.y));
   }
   float dist = length(uCam - vWorld);
-  float f = 1.0 - exp(-uFogDensity*uFogDensity*dist*dist);
+  float hf = mix(1.0, 0.30, smoothstep(0.0, 9.0, vWorld.y));
+  float fd = uFogDensity * hf;
+  float f = 1.0 - exp(-fd*fd*dist*dist);
   col = mix(col, uFogCol, clamp(f, 0.0, 1.0));
   col += uAdd;
-  // تحويل جاما: الإضاءة بتتحسب خطية والناتج لازم يطلع للشاشة صح
+  // تعريض + ACES tone mapping + جاما
+  col *= uExposure;
+  col = aces(col);
   col = pow(clamp(col, 0.0, 1.0), vec3(1.0/2.2));
   o = vec4(col, 1.0);
 }`;
@@ -528,6 +537,7 @@ class Renderer {
     gl.uniform1i(u.uMatN, 2);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.uMatOn, 0.0);
+    if (u.uExposure) gl.uniform1f(u.uExposure, 1.15);
     gl.uniform1fv(u.uMatScale, MAT_SCALE);
   }
 
