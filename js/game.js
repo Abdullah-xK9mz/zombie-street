@@ -39,10 +39,11 @@ const WEAPONS = [
 
 // أنواع الزومبي
 const ZTYPES = {
-  walker: { hp: 100, speed: 0.85, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6 },
-  runner: { hp: 65, speed: 2.50, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5 },
-  brute: { hp: 420, speed: 0.80, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1 },
-  boss: { hp: 2200, speed: 1.05, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9 }
+  // sight: مدى النظر بالمتر · hear: مدى السمع للصوت (طلقة/انفجار)
+  walker: { hp: 100, speed: 0.85, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6, sight: 24, hear: 30 },
+  runner: { hp: 65, speed: 2.50, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5, sight: 34, hear: 24 },
+  brute: { hp: 420, speed: 0.80, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1, sight: 18, hear: 46 },
+  boss: { hp: 2200, speed: 1.05, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9, sight: 40, hear: 60 }
 };
 
 // ---------------------------------------------------------------------
@@ -859,6 +860,8 @@ function fire() {
   G.fireT = 60 / w.def.rpm;
   G.shots++;
   G.A.shot(w.def.sound, rand(-0.15, 0.15));
+  // الطلقة صوت بيسمعه الزومبي القريب
+  G.lastNoise = { x: p.pos[0], z: p.pos[2], t: 0.4 };
 
   // اهتزاز الكاميرا والإرتداد
   const rec = w.def.recoil * (1 - p.ads * 0.45);
@@ -1041,6 +1044,21 @@ function killZombie(z, head) {
 // ---------------------------------------------------------------------
 //  8) الزومبي
 // ---------------------------------------------------------------------
+// خط نظر: هل فيه حيطة بين الزومبي واللاعب؟
+function losClear(z, p) {
+  const ax = z.pos[0], ay = z.pos[1] + 1.45 * z.scale, az = z.pos[2];
+  const bx = p.pos[0], by = p.pos[1] + 1.55, bz = p.pos[2];
+  let dx = bx - ax, dy = by - ay, dz = bz - az;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  dx /= len; dy /= len; dz /= len;
+  for (let i = 0; i < G.world.colliders.length; i++) {
+    const b = G.world.colliders[i];
+    const t = rayAABB(ax, ay, az, dx, dy, dz, b);
+    if (t >= 0.15 && t < len - 0.5) return false;
+  }
+  return true;
+}
+
 function spawnZombie(type, at) {
   const t = ZTYPES[type];
   const r = G.waves.round;
@@ -1053,7 +1071,9 @@ function spawnZombie(type, at) {
     state: 'chase', attackT: 0, attackCd: rand(0, 0.7),
     walk: rand(0, 6.28), hitFlash: 0, stagger: 0,
     dead: false, deathT: 0, variant: randInt(0, 2), tint: ztint(type),
-    growlT: rand(1, 5), riseT: 0.75, armRaise: 0
+    growlT: rand(1, 5), riseT: 0.75, armRaise: 0,
+    // إحساس: مش عارف مكان اللاعب غير لما يشوفه أو يسمع صوت
+    aware: 0, lastSeen: null, senseT: rand(0, 0.4), lostT: 0, wanderT: 0, wander: null
   };
   G.zombies.push(z);
   attachModel(z);
@@ -1065,6 +1085,8 @@ function spawnZombie(type, at) {
 
 function updateZombies(dt) {
   const p = G.player;
+  // الصوت بيخفت مع الوقت
+  if (G.lastNoise) G.lastNoise.t -= dt;
   const alive = [];
   for (let i = 0; i < G.zombies.length; i++) {
     const z = G.zombies[i];
@@ -1090,6 +1112,31 @@ function updateZombies(dt) {
     const dist = Math.hypot(dx, dz) || 0.001;
     const nx = dx / dist, nz = dz / dist;
     z.distToPlayer = dist;
+
+    // ===== إحساس كل نوع: نظر وسمع =====
+    const zt = ZTYPES[z.type];
+    z.senseT -= dt;
+    if (z.senseT <= 0) {
+      z.senseT = 0.28 + Math.random() * 0.18;
+      const sightR = (zt.sight || 24) * (1 - p.crouch * 0.45);
+      const sees = dist < sightR && losClear(z, p);
+      if (sees) {
+        z.aware = 1; z.lostT = 0;
+        z.lastSeen = [p.pos[0], p.pos[2]];
+      } else if (z.aware) {
+        z.lostT += 0.32;
+        if (z.lostT > 7) z.aware = 0;
+      }
+      // السمع: أي صوت قريب (طلقة/انفجار) ينبّه اللي في مداه
+      const nz = G.lastNoise;
+      if (nz && nz.t > 0) {
+        const nd = Math.hypot(nz.x - z.pos[0], nz.z - z.pos[2]);
+        if (nd < (zt.hear || 30)) {
+          z.aware = 1; z.lostT = 0;
+          z.lastSeen = [nz.x, nz.z];
+        }
+      }
+    }
 
     // وجهه ناحية اللاعب
     const targetYaw = Math.atan2(nx, nz);
@@ -1127,16 +1174,39 @@ function updateZombies(dt) {
     }
     if (z.stagger > 0) speedMul *= 0.15;
 
+    // هدف الحركة: اللاعب لو منتبه، وإلا آخر مكان شافه/سمعه، وإلا نقطة تمشية
+    let goalX = p.pos[0], goalZ = p.pos[2];
+    if (!z.aware) {
+      // لسه مش منتبه: بيفضل يقرب من اللاعب بهدوء، ولما يوصل قريب بيلف حواليه
+      const stopR = Math.max(6, (zt.sight || 24) * 0.55);
+      if (z.lastSeen) { goalX = z.lastSeen[0]; goalZ = z.lastSeen[1]; }
+      else if (dist > stopR) { goalX = p.pos[0]; goalZ = p.pos[2]; }
+      else {
+        z.wanderT -= dt;
+        if (!z.wander || z.wanderT <= 0) {
+          z.wanderT = rand(4, 8);
+          // بيدور حوالين اللاعب (بيشم ريحته) — بيمشي أبطأ لحد ما يشوفه أو يسمعه
+          const wx = p.pos[0] - z.pos[0], wz = p.pos[2] - z.pos[2];
+          const wd = Math.hypot(wx, wz) || 1;
+          const wr = rand(5, 11);
+          const wl = WORLD.size / 2 - 2.5;
+          z.wander = [clamp(z.pos[0] + (wx / wd) * wr + rand(-3.5, 3.5), -wl, wl),
+                      clamp(z.pos[2] + (wz / wd) * wr + rand(-3.5, 3.5), -wl, wl)];
+        }
+        goalX = z.wander[0]; goalZ = z.wander[1];
+      }
+      speedMul *= 0.62;
+    }
     // حركة: مسار محسوب على جريد الملاحة
     z.pathT = (z.pathT || 0) - dt;
     if (!z.path || z.pathT <= 0) {
       // الزومبي البعيد بيتحسب على فترات أطول (توفير في الأداء)
       z.pathT = dist > 34 ? rand(1.4, 2.4) : rand(0.55, 1.0);
-      const pth = WORLD.findPath(G.world.nav, z.pos[0], z.pos[2], p.pos[0], p.pos[2]);
+      const pth = WORLD.findPath(G.world.nav, z.pos[0], z.pos[2], goalX, goalZ);
       z.path = pth ? WORLD.simplifyPath(G.world.nav, pth, z.pos[0], z.pos[2]) : null;
       z.pathI = 0;
     }
-    let tx = p.pos[0], tz = p.pos[2];
+    let tx = goalX, tz = goalZ;
     if (z.path && z.path.length) {
       while (z.pathI < z.path.length &&
         Math.hypot(z.path[z.pathI][0] - z.pos[0], z.path[z.pathI][1] - z.pos[2]) < 0.7) {
