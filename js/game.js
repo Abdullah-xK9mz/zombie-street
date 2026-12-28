@@ -168,8 +168,9 @@ function assetList() {
 
 function setLoadUI(pct, txt) {
   const f = document.getElementById('ldFill'), p = document.getElementById('ldPct'), t = document.getElementById('ldTxt');
-  if (f) f.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
-  if (p) p.textContent = Math.round(pct) + '%';
+  const v = Math.max(0, Math.min(99, pct));
+  if (f) f.style.width = v.toFixed(1) + '%';
+  if (p) p.textContent = Math.round(v) + '%';
   if (t && txt) t.textContent = txt;
 }
 
