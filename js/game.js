@@ -36,10 +36,10 @@ const WEAPONS = [
 
 // أنواع الزومبي
 const ZTYPES = {
-  walker: { hp: 100, speed: 1.22, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6 },
-  runner: { hp: 65, speed: 2.65, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5 },
-  brute: { hp: 420, speed: 0.95, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1 },
-  boss: { hp: 2200, speed: 1.12, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9 }
+  walker: { hp: 100, speed: 0.85, dmg: 11, scale: 1.0, score: 100, radius: 0.42, reach: 1.6 },
+  runner: { hp: 65, speed: 2.50, dmg: 9, scale: 0.94, score: 150, radius: 0.38, reach: 1.5 },
+  brute: { hp: 420, speed: 0.80, dmg: 26, scale: 1.5, score: 400, radius: 0.66, reach: 2.1 },
+  boss: { hp: 2200, speed: 1.05, dmg: 34, scale: 2.15, score: 2000, radius: 0.95, reach: 2.9 }
 };
 
 // ---------------------------------------------------------------------
@@ -187,7 +187,7 @@ const FALLBACK_CHAR = {
 const ZCHAR = {
   walker: { char: 'walker', scale: 1.00 },
   runner: { char: 'walker', scale: 0.94 },
-  brute: { char: 'walker', scale: 1.22 },
+  brute: { char: 'walker', scale: 1.13 },
   boss: { char: 'walker', scale: 1.40 }
 };
 
@@ -282,10 +282,11 @@ function resolveClip(model, name) {
 
 // لون كل نوع زومبي
 function ztint(type) {
-  if (type === 'runner') return [0.88, 1.0, 0.86];
-  if (type === 'brute') return [0.95, 0.82, 0.80];
-  if (type === 'boss') return [0.78, 0.70, 0.72];
-  return [1.0, 1.0, 1.0];
+  // لون ميت مائل للاخضر بدل ما يبانوا رجالة فاتحة
+  if (type === 'runner') return [0.62, 0.80, 0.60];
+  if (type === 'brute') return [0.72, 0.66, 0.56];
+  if (type === 'boss') return [0.58, 0.60, 0.56];
+  return [0.70, 0.80, 0.66];
 }
 
 function attachModel(z) {
@@ -813,7 +814,8 @@ function updateZombies(dt) {
     // حركة: مسار محسوب على جريد الملاحة
     z.pathT = (z.pathT || 0) - dt;
     if (!z.path || z.pathT <= 0) {
-      z.pathT = rand(0.55, 1.0);
+      // الزومبي البعيد بيتحسب على فترات أطول (توفير في الأداء)
+      z.pathT = dist > 34 ? rand(1.4, 2.4) : rand(0.55, 1.0);
       const pth = WORLD.findPath(G.world.nav, z.pos[0], z.pos[2], p.pos[0], p.pos[2]);
       z.path = pth ? WORLD.simplifyPath(G.world.nav, pth, z.pos[0], z.pos[2]) : null;
       z.pathI = 0;
@@ -846,6 +848,8 @@ function updateZombies(dt) {
       }
     }
 
+    // ما يقفش جوه اللاعب — يقف عند مسافة الهجوم بالظبط
+    if (dist < reach * 0.92) speedMul = 0;
     const sp = z.speed * speedMul;
     z.vel[0] = lerp(z.vel[0], (mx + sepX * 1.6) * sp, clamp(dt * 8, 0, 1));
     z.vel[2] = lerp(z.vel[2], (mz + sepZ * 1.6) * sp, clamp(dt * 8, 0, 1));
