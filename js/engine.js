@@ -478,17 +478,17 @@ void main(){
     float midln = (1.0 - smoothstep(0.042, 0.072, abs(vWorld.x))) * dash * smoothstep(0.38, 0.68, midN);
     col = mix(col, vec3(0.31, 0.28, 0.19), midln * 0.21);
     // ===== البلل في بقع بس، مش الأرض كلها =====
-    float w1 = noise2(vWorld.xz * 0.085);
-    float w2 = noise2(vWorld.xz * 0.30 + 7.0);
-    float wet = smoothstep(0.46, 0.74, w1 * 0.62 + w2 * 0.38);
-    col *= mix(1.0, 0.72, wet);
+    float w1 = noise2(vWorld.xz * 0.26 + 3.0);
+    float w2 = noise2(vWorld.xz * 0.75 + 7.0);
+    float wet = smoothstep(0.52, 0.80, w1 * 0.55 + w2 * 0.45);
+    col *= mix(1.0, 0.80, wet);
     vec2 uv = gl_FragCoord.xy / uRes;
     vec2 rip = vec2(sin(vWorld.z*0.6 + uTime*0.7), cos(vWorld.x*0.55 + uTime*0.5)) * 0.0016;
     uv += rip * wet;
     // نسيج الانعكاس مخزّن بجاما، نرجعه خطي قبل المزج
     vec3 refl = pow(texture(uRefl, clamp(uv, vec2(0.002), vec2(0.998))).rgb, vec3(2.2));
     float fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-    float k = clamp(uReflStr * (0.05 + 0.95*fres) * wet, 0.0, 0.60);
+    float k = clamp(uReflStr * (0.04 + 0.96*fres) * wet, 0.0, 0.42);
     col = mix(col, refl, k);
   }
   // غبار ووساخ كبيرة الحجم + تغميق تحت الحيوط
