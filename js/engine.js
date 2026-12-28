@@ -312,6 +312,7 @@ uniform float uReflStr;
 uniform float uTime;
 uniform float uExposure;
 uniform int uClip;
+uniform float uDbg;
 vec3 aces(vec3 x){
   const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
   return clamp((x*(a*x + b))/(x*(c*x + d) + e), 0.0, 1.0);
@@ -329,6 +330,7 @@ void main(){
   vec3 N = normalize(vNrm);
   vec3 V = normalize(uCam - vWorld);
   vec3 albedo = vCol * uTint;
+  if(uDbg > 0.5 && vMat < 0.5) albedo = vec3(4.0, 0.0, 0.0);
   float rough = 0.85;
   if(uMatOn > 0.5 && vMat > 0.5){
     int mi = int(vMat + 0.5) - 1;
@@ -342,9 +344,19 @@ void main(){
     vec3 ns = texture(uMatN, vec3(muv * sc, float(mi))).xyz * 2.0 - 1.0;
     rough = cs.a;
     N = normalize(N + (tg * ns.x + bt * ns.y) * 0.5);
-    albedo = cs.rgb * mix(vec3(1.0), vCol * 2.1, 0.42) * uTint * 0.60;
+    albedo = cs.rgb * mix(vec3(1.0), vCol * 1.75, 0.42) * uTint * 0.56;
+    albedo = min(albedo, vec3(0.58));
+    if(uDbg > 4.5 && uDbg < 5.5){ o = vec4(cs.rgb, 1.0); return; }
+    if(uDbg > 5.5 && uDbg < 6.5){ o = vec4(cs.rgb * vCol * 2.0, 1.0); return; }
   }
+  if(uDbg > 3.5 && uDbg < 4.5){
+    int mi2 = int(vMat + 0.5);
+    vec3 pc = mi2==0?vec3(1.0):(mi2==1?vec3(1,0,0):(mi2==2?vec3(0,1,0):(mi2==3?vec3(0,0,1):(mi2==4?vec3(1,1,0):(mi2==5?vec3(1,0,1):(mi2==6?vec3(0,1,1):(mi2==7?vec3(0.45):vec3(0.15))))))));
+    o = vec4(pc, 1.0); return;
+  }
+  if(uDbg > 1.5 && uDbg < 2.5){ o = vec4(pow(clamp(albedo,0.0,1.0), vec3(1.0/2.2)), 1.0); return; }
   float ao = clamp(vAO, 0.0, 1.0);
+  if(uDbg > 2.5 && uDbg < 3.5){ o = vec4(ao, rough, vEmi, 1.0); return; }
   vec3 amb = mix(uGndCol, uSkyCol, N.y*0.5+0.5) * ao;
   float ndl = max(dot(N, uSunDir), 0.0);
   vec3 col = albedo * (amb + uSunCol*ndl*ao);
@@ -354,7 +366,7 @@ void main(){
   if(uFlashOn > 0.0){
     vec3 Lv = uFlashPos - vWorld; float d = length(Lv); vec3 L = Lv/max(d,0.001);
     float cone = smoothstep(uFlashOuter, uFlashInner, dot(-L, uFlashDir));
-    float atten = 1.0/(1.0 + 0.025*d + 0.010*d*d);
+    float atten = 1.0/(1.0 + 0.05*d + 0.028*d*d);
     col += albedo * uFlashCol * cone * atten * max(dot(N,L),0.0) * ao * uFlashOn;
     vec3 Hf = normalize(L+V);
     col += uFlashCol * pow(max(dot(N,Hf),0.0), 26.0) * uShiny * cone * atten * uFlashOn * 0.45;
@@ -537,7 +549,8 @@ class Renderer {
     gl.uniform1i(u.uMatN, 2);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.uMatOn, 0.0);
-    if (u.uExposure) gl.uniform1f(u.uExposure, 1.15);
+    if (u.uExposure) gl.uniform1f(u.uExposure, 1.12);
+    if (u.uDbg) gl.uniform1f(u.uDbg, (function(){const d=new URLSearchParams(location.search).get('dbg');return d==='mat'?1.0:(d==='alb'?2.0:(d==='ao'?3.0:(d==='mid'?4.0:(d==='tex'?5.0:(d==='vc'?6.0:0.0)))));})());
     gl.uniform1fv(u.uMatScale, MAT_SCALE);
   }
 
