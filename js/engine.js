@@ -337,7 +337,7 @@ void main(){
     vec3 ns = texture(uMatN, vec3(muv * sc, float(mi))).xyz * 2.0 - 1.0;
     rough = cs.a;
     N = normalize(N + (tg * ns.x + bt * ns.y) * 0.5);
-    albedo = cs.rgb * mix(vec3(1.0), vCol * 2.1, 0.42) * uTint * 0.82;
+    albedo = cs.rgb * mix(vec3(1.0), vCol * 2.1, 0.42) * uTint * 0.60;
   }
   float ao = clamp(vAO, 0.0, 1.0);
   vec3 amb = mix(uGndCol, uSkyCol, N.y*0.5+0.5) * ao;
