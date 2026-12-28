@@ -658,8 +658,8 @@ class Renderer {
     gl.uniform1i(u.uMatN, 2);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.uMatOn, 0.0);
-    if (u.uExposure) gl.uniform1f(u.uExposure, 1.12);
-    if (u.uAmbI) gl.uniform1f(u.uAmbI, 1.35);
+    if (u.uExposure) gl.uniform1f(u.uExposure, 1.20);
+    if (u.uAmbI) gl.uniform1f(u.uAmbI, 1.55);
     if (u.uDbg) gl.uniform1f(u.uDbg, DBGMAP[(new URLSearchParams(location.search).get('dbg') || '')] || 0.0);
     gl.uniform1fv(u.uMatScale, MAT_SCALE);
   }
