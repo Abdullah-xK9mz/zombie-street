@@ -115,6 +115,7 @@ function initGame() {
     });
   };
   loadMats(0);
+  G.R.loadSky('tex/sky.webp').then((ok) => { G.skyReady = ok; });
 
   G.A = new AudioEngine();
   G.A.setVolume(G.settings.volume);
@@ -153,7 +154,7 @@ function initGame() {
 // =====================================================================
 function assetList() {
   const a = [
-    'tex/mat_color.webp', 'tex/mat_norm.webp',
+    'tex/mat_color.webp', 'tex/mat_norm.webp', 'tex/sky.webp',
     'models/z/lite/zombie-walker.glb'
   ];
   const seen = {};
