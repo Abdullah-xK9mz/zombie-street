@@ -181,7 +181,16 @@ WORLD.build = function (gl) {
     while (z < zB - 3.4 && guard++ < 24) {
       const w = Math.min(zB - z, 4.4 + rand(0, 3.4));
       if (w < 3.4) break;
-      const mi = FACADE_MATS[randInt(0, FACADE_MATS.length - 1)];
+      const mi0 = FACADE_MATS[randInt(0, FACADE_MATS.length - 1)];
+      // تنويع لون المبنى شوية عشان ما يبقوش كلهم نفس الدرجة
+      const tv = 0.78 + rand(0, 0.42);
+      const tw = 0.94 + rand(0, 0.12);
+      const mi = {
+        m: mi0.m,
+        col: [mi0.col[0] * tv, mi0.col[1] * tv * tw, mi0.col[2] * tv * (2 - tw)],
+        colD: [mi0.colD[0] * tv, mi0.colD[1] * tv * tw, mi0.colD[2] * tv * (2 - tw)],
+        roof: mi0.roof
+      };
       const floors = randInt(0, 2);                 // 0 = دور واحد، 2 = 3 أدوار
       const h = 3.15 + floors * 2.95;
       const sb = rand(0, 0.24);                     // انسحاب بسيط عن خط الشارع
@@ -406,12 +415,66 @@ WORLD.build = function (gl) {
   walkArea(-34, 16, 34, 30, 0);
 
   // ------------------------------------------------------------------
+  //  حلقة مبانٍ ملزوقة في السور: السور ما يبانش من جوه الخريطة
+  //  كل ضلع صف مبانٍ بعرض وارتفاع متغيرين، وبينهم حواري ضيقة
+  // ------------------------------------------------------------------
+  {
+    const BAND = 2.6;          // عمق المبنى ناحية جوه الخريطة
+    const EDGE = H - 0.3;      // الوش الداخلي للمبنى
+    const ringCols = [MC.brick, MC.plaster, MC.concrete, MC.brickDark, MC.plasterD];
+    // side: 'n' | 's' بيتمشوا على المحور x، و'e' | 'w' على المحور z
+    const ringRow = (side) => {
+      const alongX = (side === 'n' || side === 's');
+      const sgn = (side === 'n' || side === 'w') ? -1 : 1;   // اتجاه جوه الخريطة
+      let a = -H + 1.2, guard = 0;
+      while (a < H - 4 && guard++ < 60) {
+        const w = Math.min(H - 1.2 - a, 4.6 + rand(0, 4.2));
+        if (w < 3.2) break;
+        // حارة ضيقة بين كل مبنيين
+        if (rand(0, 1) < 0.22) { a += 2.4 + rand(0, 1.2); continue; }
+        const h = 8.5 + rand(0, 7);
+        const c0 = ringCols[randInt(0, ringCols.length - 1)];
+        const tv = 0.82 + rand(0, 0.36);
+        const c = [c0[0] * tv, c0[1] * tv, c0[2] * tv];
+        const ac = a + w / 2;
+        const face = sgn * (EDGE - BAND);          // الوش الداخلي
+        const mid = sgn * (EDGE - BAND / 2);       // مركز العمق
+        mb.mat = 1;
+        if (alongX) {
+          solid(ac, h / 2, mid, w, h, BAND, c, { ao: 0.92 });
+          for (let y = 2.4; y < h - 1.6; y += 2.95) {
+            const nw = w > 5.6 ? 2 : 1;
+            for (let k = 0; k < nw; k++) {
+              const wx = nw === 2 ? ac - w * 0.24 + k * w * 0.48 : ac;
+              deco(wx, y, face, 1.15, 1.45, 0.10, [0.045, 0.050, 0.062], { ao: 0.55, emi: rand(0, 1) < 0.1 ? 0.45 : 0 });
+            }
+          }
+          deco(ac, h - 0.3, face, w + 0.16, 0.5, 0.34, MC.concreteD, { ao: 0.8 });
+        } else {
+          solid(mid, h / 2, ac, BAND, h, w, c, { ao: 0.92 });
+          for (let y = 2.4; y < h - 1.6; y += 2.95) {
+            const nw = w > 5.6 ? 2 : 1;
+            for (let k = 0; k < nw; k++) {
+              const wz = nw === 2 ? ac - w * 0.24 + k * w * 0.48 : ac;
+              deco(face, y, wz, 0.10, 1.45, 1.15, [0.045, 0.050, 0.062], { ao: 0.55, emi: rand(0, 1) < 0.1 ? 0.45 : 0 });
+            }
+          }
+          deco(face, h - 0.3, ac, 0.34, 0.5, w + 0.16, MC.concreteD, { ao: 0.8 });
+        }
+        a += w + rand(0, 0.5);
+      }
+    };
+    ringRow('n'); ringRow('w'); ringRow('e');
+  }
+
+  // ------------------------------------------------------------------
   //  سور الخريطة
   // ------------------------------------------------------------------
-  solid(0, 7, -H - 0.5, 70, 14, 1, MC.concreteD, { ao: 0.7 });
-  solid(0, 7, H + 0.5, 70, 14, 1, MC.concreteD, { ao: 0.7 });
-  solid(-H - 0.5, 7, 0, 1, 14, 70, MC.concreteD, { ao: 0.7 });
-  solid(H + 0.5, 7, 0, 1, 14, 70, MC.concreteD, { ao: 0.7 });
+  // السور بقى أوطى (9م) لأن حلقة المباني بقت بتغطيه من جوه
+  solid(0, 4.5, -H - 0.5, 70, 9, 1, MC.concreteD, { ao: 0.7 });
+  solid(0, 4.5, H + 0.5, 70, 9, 1, MC.concreteD, { ao: 0.7 });
+  solid(-H - 0.5, 4.5, 0, 1, 9, 70, MC.concreteD, { ao: 0.7 });
+  solid(H + 0.5, 4.5, 0, 1, 9, 70, MC.concreteD, { ao: 0.7 });
 
   // ------------------------------------------------------------------
   //  بعيد: برج كنيسة + صاري راديو (سيلويت)
@@ -875,3 +938,4 @@ WORLD.groundAt = function (colliders, x, z, r, feetY) {
   }
   return best;
 };
+
