@@ -307,6 +307,35 @@ canvas { touch-action: none; }
   <button id="btnFull2" class="primary" style="margin-top:6px">شاشة كاملة</button>
 </div>
 
+
+<!-- ================= شاشة التحميل ================= -->
+<div id="loader">
+  <div class="ldbox">
+    <div class="ldtitle">حُرّ <span>|</span> الزومبي</div>
+    <div class="ldbar"><i id="ldFill"></i></div>
+    <div class="ldpct"><b id="ldPct">0%</b> <span id="ldTxt">بنجهّز المدينة…</span></div>
+    <div id="ldErr" class="lderr" style="display:none">
+      <div id="ldErrTxt">التحميل وقف. اتأكد من النت وجرّب تاني.</div>
+      <button id="ldRetry" class="primary">جرّب تاني</button>
+    </div>
+  </div>
+</div>
+<style>
+#loader{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 40%,#14100e 0%,#070606 70%);color:#e8e2d8;
+  font-family:inherit;transition:opacity .5s}
+#loader.done{opacity:0;pointer-events:none}
+.ldbox{width:min(520px,84vw);text-align:center}
+.ldtitle{font-size:30px;font-weight:800;letter-spacing:.02em;margin-bottom:18px}
+.ldtitle span{opacity:.4}
+.ldbar{height:6px;background:#1d1a18;border-radius:3px;overflow:hidden;box-shadow:inset 0 0 0 1px #2a2522}
+.ldbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c0392b,#e67e22);transition:width .2s}
+.ldpct{margin-top:12px;font-size:13px;opacity:.75;display:flex;gap:10px;justify-content:center;align-items:baseline}
+.ldpct b{font-size:18px;opacity:1}
+.lderr{margin-top:18px;font-size:14px;line-height:1.7}
+.lderr button{margin-top:12px}
+</style>
+
 <!-- ================= القائمة الرئيسية ================= -->
 <div id="menu" class="screen" style="display:flex">
   <h1>حُرّ <span>|</span> الزومبي</h1>
@@ -431,6 +460,12 @@ canvas { touch-action: none; }
   </div>
 </div>
 
+<script>
+// نسجّل الـservice worker الأول عشان الكاش يشتغل من أول زيارة
+if ('serviceWorker' in navigator) {
+  window.__swReady = navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
+} else { window.__swReady = Promise.resolve(null); }
+</script>
 <script src="js/engine.js"></script>
 <script src="js/world.js"></script>
 <script src="js/ruins.js"></script>
