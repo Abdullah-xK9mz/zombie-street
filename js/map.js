@@ -563,7 +563,7 @@ WORLD.build = function (gl) {
   // عمود نور
   const lamp = (x, z, h) => {
     mb.cyl(x, h / 2, z, 0.11, h, 8, MC.metalD, { ao: 0.7 });
-    deco(x + 0.5, h - 0.1, z, 1.2, 0.14, 0.14, MC.metalD, { ao: 0.8 });
+    deco(x + 0.5, h - 0.1, z, 1.2, 0.065, 0.065, MC.metalD, { ao: 0.8 });
     deco(x + 1.0, h - 0.25, z, 0.6, 0.18, 0.5, MC.lampGlow, { emi: 2.0, ao: 1 });
     colliders.push({ x0: x - 0.2, x1: x + 0.2, y0: 0, y1: h, z0: z - 0.2, z1: z + 0.2 });
     lights.push({ pos: [x + 1.0, h - 0.3, z], col: [1.0, 0.80, 0.55], radius: 24, power: 3.4, flicker: false });
@@ -577,14 +577,14 @@ WORLD.build = function (gl) {
   // أعمدة كهرباء + أسلاك
   const pole = (x, z, h) => {
     mb.cyl(x, h / 2, z, 0.14, h, 6, MC.woodD, { ao: 0.7 });
-    deco(x, h - 0.6, z, 1.6, 0.12, 0.12, MC.woodD, { ao: 0.7 });
+    deco(x, h - 0.6, z, 1.6, 0.07, 0.07, MC.woodD, { ao: 0.7 });
     colliders.push({ x0: x - 0.22, x1: x + 0.22, y0: 0, y1: h, z0: z - 0.22, z1: z + 0.22 });
   };
   pole(-7.4, -2, 7); pole(7.4, 10, 7); pole(-7.4, 22, 7);
   for (let i = 0; i < 3; i++) {
     const z = -2 + i * 12;
-    deco(-7.4, 6.2 - i * 0.15, z + 6, 0.05, 0.05, 12, MC.metalD, { ao: 1 });
-    deco(7.4, 6.2 - i * 0.15, z + 6, 0.05, 0.05, 12, MC.metalD, { ao: 1 });
+    deco(-7.4, 6.2 - i * 0.15, z + 6, 0.022, 0.022, 12, MC.metalD, { ao: 1 });
+    deco(7.4, 6.2 - i * 0.15, z + 6, 0.022, 0.022, 12, MC.metalD, { ao: 1 });
   }
 
   // صندوق قمامة
