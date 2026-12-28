@@ -197,7 +197,10 @@ class MeshBuilder {
       return [cx + x * cyr + z1 * syr, cy + y1, cz - x * syr + z1 * cyr];
     };
     // شامفر على كل حافة حادة: 1-2 سم، وبيصغر تلقائي مع القطع الصغيرة
-    const noBv = (typeof window !== 'undefined' && window.__NOBEVEL);
+    // الشامفر بس للهندسة القريبة واللي في متناول العين: البعيد (أبعد من 24 م من
+    // مركز الخريطة) والعالي (فوق 6.5 م) مش بيستفيد منه حد، فبنوفّر مثلثاته
+    const farAway = Math.hypot(cx, cz) > 24 || cy > 6.5;
+    const noBv = (typeof window !== 'undefined' && window.__NOBEVEL) || farAway;
     const bv = noBv ? 0 : (o.bevel === undefined ? Math.min(0.016, Math.min(sx, sy, sz) * 0.15) : o.bevel);
     const ax = hx - bv, ay = hy - bv, az = hz - bv;
     if (o.noBevel || !(bv > 0.0035) || ax <= 0.002 || ay <= 0.002 || az <= 0.002) {
