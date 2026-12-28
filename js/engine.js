@@ -196,17 +196,63 @@ class MeshBuilder {
       let y1 = y * cxr - z * sxr, z1 = y * sxr + z * cxr;
       return [cx + x * cyr + z1 * syr, cy + y1, cz - x * syr + z1 * cyr];
     };
-    const p = [
-      P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, hy, -hz), P(-hx, hy, -hz),
-      P(-hx, -hy, hz), P(hx, -hy, hz), P(hx, hy, hz), P(-hx, hy, hz)
+    // شامفر على كل حافة حادة: 1-2 سم، وبيصغر تلقائي مع القطع الصغيرة
+    const bv = o.bevel === undefined ? Math.min(0.016, Math.min(sx, sy, sz) * 0.15) : o.bevel;
+    const ax = hx - bv, ay = hy - bv, az = hz - bv;
+    if (o.noBevel || !(bv > 0.0035) || ax <= 0.002 || ay <= 0.002 || az <= 0.002) {
+      const q = [
+        P(-hx, -hy, -hz), P(hx, -hy, -hz), P(hx, hy, -hz), P(-hx, hy, -hz),
+        P(-hx, -hy, hz), P(hx, -hy, hz), P(hx, hy, hz), P(-hx, hy, hz)
+      ];
+      this.quad(q[4], q[5], q[6], q[7], c, ao, emi);         // +Z
+      this.quad(q[1], q[0], q[3], q[2], col, ao, emi);       // -Z
+      this.quad(q[0], q[4], q[7], q[3], col, ao, emi);       // -X
+      this.quad(q[5], q[1], q[2], q[6], col, ao, emi);       // +X
+      this.quad(q[7], q[6], q[2], q[3], o.top || c, o.topAo === undefined ? ao : o.topAo, emi); // +Y
+      this.quad(q[0], q[1], q[5], q[4], col, aoB, emi);      // -Y
+      return;
+    }
+    // الوجه بيتحول للعالم واتجاه اللف بيتصلح أوتوماتيك عشان النورمال يطلع لبرّه
+    const face = (pts, cc, av) => {
+      const p0 = pts[0], p1 = pts[1], p2 = pts[2];
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      let gx = 0, gy = 0, gz = 0;
+      for (const q of pts) { gx += q[0]; gy += q[1]; gz += q[2]; }
+      gx /= pts.length; gy /= pts.length; gz /= pts.length;
+      const list = (nx * gx + ny * gy + nz * gz < 0) ? pts.slice().reverse() : pts;
+      const w = list.map((q) => P(q[0], q[1], q[2]));
+      if (w.length === 4) this.quad(w[0], w[1], w[2], w[3], cc, av, emi);
+      else this.tri(w[0], w[1], w[2], cc, av, emi);
+    };
+    // الأوجه الستة مضغوطة للداخل بمقدار الشامفر
+    face([[-ax, -ay, hz], [ax, -ay, hz], [ax, ay, hz], [-ax, ay, hz]], c, ao);       // +Z
+    face([[-ax, -ay, -hz], [ax, -ay, -hz], [ax, ay, -hz], [-ax, ay, -hz]], col, ao); // -Z
+    face([[hx, -ay, -az], [hx, -ay, az], [hx, ay, az], [hx, ay, -az]], col, ao);     // +X
+    face([[-hx, -ay, -az], [-hx, -ay, az], [-hx, ay, az], [-hx, ay, -az]], col, ao); // -X
+    face([[-ax, hy, -az], [ax, hy, -az], [ax, hy, az], [-ax, hy, az]], o.top || c, o.topAo === undefined ? ao : o.topAo); // +Y
+    face([[-ax, -hy, -az], [ax, -hy, -az], [ax, -hy, az], [-ax, -hy, az]], col, aoB); // -Y
+    // 12 حافة مشطوفة
+    const E = [
+      [[-ax, hy, az], [ax, hy, az], [ax, ay, hz], [-ax, ay, hz]],
+      [[-ax, hy, -az], [ax, hy, -az], [ax, ay, -hz], [-ax, ay, -hz]],
+      [[-ax, -hy, az], [ax, -hy, az], [ax, -ay, hz], [-ax, -ay, hz]],
+      [[-ax, -hy, -az], [ax, -hy, -az], [ax, -ay, -hz], [-ax, -ay, -hz]],
+      [[hx, -ay, az], [hx, ay, az], [ax, ay, hz], [ax, -ay, hz]],
+      [[hx, -ay, -az], [hx, ay, -az], [ax, ay, -hz], [ax, -ay, -hz]],
+      [[-hx, -ay, az], [-hx, ay, az], [-ax, ay, hz], [-ax, -ay, hz]],
+      [[-hx, -ay, -az], [-hx, ay, -az], [-ax, ay, -hz], [-ax, -ay, -hz]],
+      [[hx, ay, -az], [hx, ay, az], [ax, hy, az], [ax, hy, -az]],
+      [[hx, -ay, -az], [hx, -ay, az], [ax, -hy, az], [ax, -hy, -az]],
+      [[-hx, ay, -az], [-hx, ay, az], [-ax, hy, az], [-ax, hy, -az]],
+      [[-hx, -ay, -az], [-hx, -ay, az], [-ax, -hy, az], [-ax, -hy, -az]]
     ];
-    // الوجوه: قدام، ورا، شمال، يمين، فوق، تحت
-    this.quad(p[4], p[5], p[6], p[7], c, ao, emi);         // +Z
-    this.quad(p[1], p[0], p[3], p[2], col, ao, emi);       // -Z
-    this.quad(p[0], p[4], p[7], p[3], col, ao, emi);       // -X
-    this.quad(p[5], p[1], p[2], p[6], col, ao, emi);       // +X
-    this.quad(p[7], p[6], p[2], p[3], o.top || c, o.topAo === undefined ? ao : o.topAo, emi); // +Y
-    this.quad(p[0], p[1], p[5], p[4], col, aoB, emi);      // -Y
+    for (const e of E) face(e, col, ao);
+    // 8 أركان
+    for (const sxx of [-1, 1]) for (const syy of [-1, 1]) for (const szz of [-1, 1]) {
+      face([[sxx * ax, syy * ay, szz * hz], [sxx * hx, syy * ay, szz * az], [sxx * ax, syy * hy, szz * az]], col, ao);
+    }
   }
 
   // أسطوانة رأسية
