@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#08090c">
+<title>حُرّ — الزومبي</title>
+<style>
+/* =====================================================================
+   التنسيقات — مقسّمة: عام / شاشة اللعب / القوائم / الموبايل
+   ===================================================================== */
+
+/* ---------- عام ---------- */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden; background: #05060a;
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", system-ui, sans-serif;
+  color: #e8e8ea; user-select: none; -webkit-user-select: none;
+}
+canvas#game { display: block; position: fixed; inset: 0; width: 100%; height: 100%; background: #05060a; }
+button {
+  font-family: inherit; cursor: pointer; border: none; outline: none;
+  background: linear-gradient(180deg, #2a2d33, #191b1f);
+  color: #f0f0f2; border: 1px solid #3a3d44; border-radius: 8px;
+  padding: 12px 22px; font-size: 17px; font-weight: 600; transition: .15s;
+}
+button:hover { background: linear-gradient(180deg, #3a3e46, #23262b); border-color: #6a6f78; transform: translateY(-1px); }
+button:active { transform: translateY(0); }
+button.primary {
+  background: linear-gradient(180deg, #c0392b, #7d1f16); border-color: #e05a44;
+  font-size: 20px; padding: 15px 40px; box-shadow: 0 0 24px rgba(200,60,40,.35);
+}
+button.primary:hover { background: linear-gradient(180deg, #e04a35, #96261a); }
+
+/* ---------- شاشة اللعب ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+#hud .panel {
+  position: absolute; background: rgba(6,8,12,.45);
+  border: 1px solid rgba(255,255,255,.09); border-radius: 10px;
+  padding: 8px 14px; backdrop-filter: blur(2px);
+}
+#healthBox { bottom: 22px; left: 22px; min-width: 220px; }
+#healthRow { display: flex; align-items: center; gap: 10px; }
+#healthNum { font-size: 26px; font-weight: 800; color: #fff; min-width: 46px; }
+#healthBarOuter { flex: 1; height: 10px; background: rgba(255,255,255,.12); border-radius: 6px; overflow: hidden; }
+#healthFill { height: 100%; width: 100%; background: linear-gradient(90deg,#1f9c4d,#4be08a); transition: width .12s linear; }
+#healthLabel { font-size: 11px; opacity: .6; letter-spacing: 1px; margin-top: 4px; }
+
+#ammoBox { bottom: 22px; right: 22px; text-align: left; min-width: 190px; }
+#weaponName { font-size: 13px; opacity: .65; letter-spacing: 1px; margin-bottom: 2px; }
+#ammoLine { display: flex; align-items: baseline; gap: 8px; direction: ltr; justify-content: flex-end; }
+#ammoMag { font-size: 34px; font-weight: 800; color: #fff; line-height: 1; }
+#ammoRes { font-size: 18px; opacity: .55; }
+#reloadBar { height: 3px; background: rgba(255,255,255,.1); border-radius: 2px; margin-top: 6px; opacity: 0; transition: opacity .2s; }
+#reloadFill { height: 100%; width: 0%; background: #ffb43b; border-radius: 2px; }
+#grenadeRow { font-size: 12px; opacity: .6; margin-top: 6px; }
+
+#waveBox { top: 18px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 170px; }
+#waveLabel { font-size: 11px; opacity: .55; letter-spacing: 2px; }
+#waveLine { display: flex; align-items: center; justify-content: center; gap: 14px; direction: ltr; }
+#waveNum { font-size: 30px; font-weight: 800; color: #ff9c3b; line-height: 1.1; }
+#zombieCount { font-size: 20px; font-weight: 700; color: #e8e8ea; }
+#zombieCount::before { content: "☠ "; font-size: 15px; opacity: .7; }
+
+#scoreBox { top: 18px; right: 22px; text-align: left; }
+#scoreLabel { font-size: 11px; opacity: .55; letter-spacing: 2px; }
+#scoreNum { font-size: 24px; font-weight: 800; color: #fff; }
+#powerup { position: absolute; top: 78px; right: 22px; font-size: 13px; color: #ffcf5a; opacity: 0; transition: opacity .2s; }
+#fps { position: absolute; top: 18px; left: 22px; font-size: 12px; color: #7de08a; opacity: .8; display: none; }
+
+/* صليب التصويب */
+#crosshair {
+  --sp: 8px;
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 1; transition: opacity .15s;
+}
+#crosshair i {
+  position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 3px rgba(0,0,0,.9);
+}
+#crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: calc(-1 * var(--sp) - 8px); }
+#crosshair i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: var(--sp); }
+#crosshair i:nth-child(3) { height: 2px; width: 8px; top: -1px; left: calc(-1 * var(--sp) - 8px); }
+#crosshair i:nth-child(4) { height: 2px; width: 8px; top: -1px; left: var(--sp); }
+#crosshair b { position: absolute; width: 2px; height: 2px; background: #fff; left: -1px; top: -1px; border-radius: 50%; }
+
+/* علامة الإصابة */
+#hitmarker {
+  position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+  transform: translate(-50%,-50%); opacity: 0; transition: opacity .08s;
+}
+#hitmarker::before, #hitmarker::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 2px;
+  background: #fff; box-shadow: 0 0 4px #000;
+}
+#hitmarker::before { transform: translate(-50%,-50%) rotate(45deg); }
+#hitmarker::after { transform: translate(-50%,-50%) rotate(-45deg); }
+#hitmarker.head::before, #hitmarker.head::after { background: #ff4b3b; }
+
+/* فلاش الإصابة */
+#damage {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .12s;
+  background: radial-gradient(ellipse at center, rgba(140,0,0,0) 42%, rgba(150,0,0,.85) 100%);
+}
+#vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%);
+}
+
+/* البانر والرسائل */
+#banner {
+  position: absolute; left: 50%; top: 30%; transform: translate(-50%,-50%) scale(.92);
+  text-align: center; opacity: 0; transition: opacity .35s, transform .35s; width: 90%;
+}
+#banner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+#bannerTitle { font-size: 46px; font-weight: 900; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.9), 0 0 40px rgba(255,120,40,.5); letter-spacing: 1px; }
+#bannerSub { font-size: 17px; color: #ffb43b; margin-top: 6px; text-shadow: 0 2px 10px #000; }
+#toast {
+  position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%);
+  font-size: 17px; font-weight: 700; color: #ffd75a; background: rgba(0,0,0,.55);
+  padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,200,80,.35);
+  opacity: 0; transition: opacity .2s;
+}
+#toast.show { opacity: 1; }
+
+#prompt {
+  position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%);
+  font-size: 15px; background: rgba(0,0,0,.6); padding: 7px 16px; border-radius: 18px;
+  border: 1px solid rgba(255,255,255,.18); opacity: 0; transition: opacity .2s;
+}
+#prompt kbd { background:#2a2d33; border-radius:4px; padding:1px 6px; color:#ffd75a; font-family:inherit; }
+.shopItem {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: rgba(255,255,255,.04); border: 1px solid #2b2f36; border-radius: 10px;
+  padding: 9px 12px; margin-bottom: 8px;
+}
+.shopItem .nm { font-size: 15px; }
+.shopItem .ds { font-size: 11px; opacity: .55; }
+.shopItem button { padding: 8px 14px; font-size: 14px; }
+.shopItem button:disabled { opacity: .35; cursor: not-allowed; }
+.shopItem .pr { color: #ffd75a; font-weight: 700; }
+
+/* عدسة القناصة */
+#scope {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .12s;
+  background: radial-gradient(circle at center, rgba(0,0,0,0) 26%, rgba(0,0,0,.98) 27%);
+}
+#scope::before, #scope::after {
+  content: ""; position: absolute; background: rgba(0,0,0,.85);
+}
+#scope::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+#scope::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+
+/* ---------- القوائم ---------- */
+.screen {
+  position: fixed; inset: 0; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px; z-index: 20;
+  background: radial-gradient(ellipse at 50% 42%, rgba(8,10,14,.62), rgba(3,4,7,.94));
+  backdrop-filter: blur(3px); padding: 22px; text-align: center;
+}
+.screen h1 { font-size: 46px; font-weight: 900; letter-spacing: 2px; }
+.screen h1 span { color: #e0402c; }
+.screen .sub { font-size: 15px; opacity: .65; margin-bottom: 8px; }
+.screen .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.card {
+  background: rgba(18,20,26,.9); border: 1px solid #2b2f36; border-radius: 14px;
+  padding: 18px 22px; max-width: 520px; width: 100%;
+}
+.card h2 { font-size: 19px; margin-bottom: 10px; color: #ffb43b; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+.stats div { background: rgba(255,255,255,.04); border-radius: 8px; padding: 8px; }
+.stats b { display: block; font-size: 22px; color: #fff; }
+.stats span { font-size: 11px; opacity: .6; }
+.keys { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px 18px; font-size: 13px; opacity: .8; text-align: right; }
+.keys kbd {
+  background: #23262c; border: 1px solid #3a3e46; border-radius: 4px;
+  padding: 1px 7px; font-family: inherit; font-size: 12px; color: #ffd75a;
+}
+.settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; }
+.settings input[type=range] { width: 160px; accent-color: #e0402c; }
+.settings input[type=checkbox] { width: 18px; height: 18px; accent-color: #e0402c; }
+.settings select { background: #1a1d22; color: #eee; border: 1px solid #3a3e46; border-radius: 6px; padding: 5px 8px; font-family: inherit; }
+#fatal { display: none; position: fixed; inset: 0; z-index: 99; align-items: center; justify-content: center; background: #08090c; text-align: center; padding: 30px; }
+#fatal div { max-width: 460px; line-height: 1.7; }
+
+/* ---------- الموبايل ---------- */
+#touch { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 10; }
+#lookArea { position: absolute; inset: 0; pointer-events: auto; }
+#stick {
+  position: absolute; bottom: 26px; left: 26px; width: 128px; height: 128px;
+  border-radius: 50%; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.16);
+  pointer-events: auto; touch-action: none;
+}
+#stickKnob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  border-radius: 50%; background: rgba(255,255,255,.28); border: 2px solid rgba(255,255,255,.45);
+}
+.tbtn {
+  position: absolute; border-radius: 50%; background: rgba(255,255,255,.1);
+  border: 2px solid rgba(255,255,255,.22); display: flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 700; color: #fff;
+  pointer-events: auto; touch-action: none;
+}
+#btnFire { bottom: 34px; right: 30px; width: 104px; height: 104px; background: rgba(200,50,30,.28); border-color: rgba(255,90,60,.5); font-size: 15px; }
+#btnAds { bottom: 150px; right: 44px; width: 66px; height: 66px; }
+#btnReload { bottom: 34px; right: 148px; width: 62px; height: 62px; }
+#btnJump { bottom: 118px; right: 148px; width: 58px; height: 58px; }
+#btnNade { bottom: 200px; right: 118px; width: 54px; height: 54px; }
+#btnSwitch { bottom: 208px; right: 30px; width: 62px; height: 62px; }
+#btnFull { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 10px;
+  background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.22); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; pointer-events: auto; }
+/* شاشة أفقية مطلوبة على الموبايل */
+#rotate { display: none; position: fixed; inset: 0; z-index: 60; background: #07080b;
+  align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; padding: 24px; }
+#rotate svg { width: 84px; height: 84px; opacity: .9; }
+body.force-touch #touch { display: block; }
+/* على الكمبيوتر: مفيش أي حاجة لمس على الشاشة */
+body.kbm #touch, body.kbm #rotate { display: none !important; }
+body.touch-mode .keys { display: none; }
+body.touch-mode #deskHint { display: none; }
+#touchHint { display: none; }
+body.touch-mode #touchHint { display: block; }
+/* ترتيب الـ HUD على الموبايل: الصحة فوق شمال، العداد في النص تحت، النقاط فوق يمين */
+body.touch-mode #healthBox { bottom: auto; top: 10px; left: 10px; min-width: 132px; padding: 8px 10px; }
+body.touch-mode #ammoBox { bottom: 12px; left: 50%; right: auto; transform: translateX(-50%); min-width: 118px; padding: 8px 12px; }
+body.touch-mode #healthNum { font-size: 22px; }
+body.touch-mode #ammoMag { font-size: 24px; }
+body.touch-mode #btnFull { top: 66px; }
+@media (orientation: portrait) {
+  body.touch-mode #rotate { display: flex; }
+}
+body { touch-action: none; overscroll-behavior: none; }
+canvas { touch-action: none; }
+@media (max-width: 820px) {
+  #bannerTitle { font-size: 32px; }
+  #healthBox { min-width: 160px; bottom: 170px; }
+  #ammoBox { min-width: 140px; bottom: 170px; }
+  #ammoMag { font-size: 26px; }
+  #healthNum { font-size: 20px; }
+  .screen h1 { font-size: 32px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- ================= شاشة اللعب ================= -->
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="damage"></div>
+
+  <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitmarker"></div>
+  <div id="scope"></div>
+
+  <div id="waveBox" class="panel">
+    <div id="waveLabel">الموجة</div>
+    <div id="waveLine"><div id="waveNum">1</div><div id="zombieCount">0</div></div>
+  </div>
+
+  <div id="scoreBox" class="panel">
+    <div id="scoreLabel">النقاط</div>
+    <div id="scoreNum">0</div>
+  </div>
+  <div id="powerup"></div>
+  <div id="fps">60 FPS</div>
+
+  <div id="healthBox" class="panel">
+    <div id="healthRow">
+      <div id="healthNum">100</div>
+      <div id="healthBarOuter"><div id="healthFill"></div></div>
+    </div>
+    <div id="healthLabel">الصحة</div>
+  </div>
+
+  <div id="ammoBox" class="panel">
+    <div id="weaponName">مسدس</div>
+    <div id="ammoLine"><div id="ammoMag">12</div><div id="ammoRes">/ 96</div></div>
+    <div id="reloadBar"><div id="reloadFill"></div></div>
+    <div id="grenadeRow">قنابل: <span id="grenadeNum">2</span> — <kbd>G</kbd></div>
+  </div>
+
+  <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+  <div id="prompt">اضغط <kbd>E</kbd> تفتح الكشك</div>
+  <div id="toast"></div>
+</div>
+
+<!-- ================= أزرار اللمس ================= -->
+<div id="touch">
+  <div id="lookArea"></div>
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="btnFire" class="tbtn">ضرب</div>
+  <div id="btnAds" class="tbtn">تصويب</div>
+  <div id="btnReload" class="tbtn">تلقيم</div>
+  <div id="btnJump" class="tbtn">نطة</div>
+  <div id="btnNade" class="tbtn">قنبلة</div>
+  <div id="btnSwitch" class="tbtn">سلاح</div>
+  <div id="btnFull" title="شاشة كاملة">⛶</div>
+</div>
+
+<!-- مطالبة بالوضع الأفقي -->
+<div id="rotate">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#e8e8ea" stroke-width="1.6"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M17 4l3 3-3 3" stroke-linecap="round"/></svg>
+  <div style="font-size:20px;font-weight:700">لفّ الموبايل بالعرض</div>
+  <div class="sub">اللعبة بتشتغل أحسن في الوضع الأفقي</div>
+  <button id="btnFull2" class="primary" style="margin-top:6px">شاشة كاملة</button>
+</div>
+
+<!-- ================= القائمة الرئيسية ================= -->
+<div id="menu" class="screen" style="display:flex">
+  <h1>حُرّ <span>|</span> الزومبي</h1>
+  <div class="sub">موجات زومبي — من غير رحمة</div>
+  <div class="row">
+    <button id="btnPlay" class="primary">ابدأ اللعب</button>
+    <button id="btnSettings">الإعدادات</button>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>التحكم</h2>
+    <div class="keys">
+      <div><kbd>W A S D</kbd> حركة</div>
+      <div><kbd>الماوس</kbd> نظر</div>
+      <div><kbd>كليك شمال</kbd> ضرب</div>
+      <div><kbd>كليك يمين</kbd> تصويب</div>
+      <div><kbd>R</kbd> تلقيم</div>
+      <div><kbd>Shift</kbd> جري</div>
+      <div><kbd>مسافة</kbd> نطة</div>
+      <div><kbd>Ctrl</kbd> انخفاض</div>
+      <div><kbd>1-5</kbd> تبديل السلاح</div>
+      <div><kbd>G</kbd> قنبلة</div>
+      <div><kbd>Esc</kbd> وقف مؤقت</div>
+      <div><kbd>عجلة الماوس</kbd> تبديل سلاح</div>
+    </div>
+  </div>
+  <div class="sub" id="menuBest"></div>
+  <div class="sub" id="touchHint" style="margin-top:6px;font-size:12px;opacity:.75">
+    اسحب على الشمال للحركة، وعلى اليمين للنظر · الأزرار تحت للضرب والتلقيم
+  </div>
+  <div class="credits" style="margin-top:10px;font-size:11px;line-height:1.7;opacity:.62;max-width:520px;text-align:center">
+    الشخصيات: "Zombies" و "Soldiers" و "People" من
+    <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noopener" style="color:#e0a35a">vinish.dev</a>
+    — رخصة CC BY 4.0.
+    تم التعديل: تبسيط الشبكات (17k–28k مثلث)، وتكميم بيانات الرؤوس، وخامات WebP بمقاس 512 في النسخة الخفيفة.
+  </div>
+</div>
+
+<!-- ================= وقف مؤقت ================= -->
+<div id="pause" class="screen">
+  <h1>وقف مؤقت</h1>
+  <div class="row">
+    <button id="btnResume" class="primary">كمّل</button>
+    <button id="btnPauseSettings">الإعدادات</button>
+    <button id="btnRestart">من الأول</button>
+  </div>
+</div>
+
+<!-- ================= نهاية اللعبة ================= -->
+<div id="gameover" class="screen">
+  <h1>متت</h1>
+  <div class="card">
+    <div class="stats">
+      <div><b id="goWave">0</b><span>الموجة</span></div>
+      <div><b id="goKills">0</b><span>قتلات</span></div>
+      <div><b id="goHeads">0</b><span>هيد شوت</span></div>
+      <div><b id="goScore">0</b><span>النقاط</span></div>
+      <div><b id="goAcc">0%</b><span>دقة</span></div>
+      <div><b id="goTime">0:00</b><span>الوقت</span></div>
+    </div>
+    <div class="sub">أفضل نتيجة: <span id="goBest">0</span></div>
+  </div>
+  <div class="row">
+    <button id="btnRetry" class="primary">العب تاني</button>
+    <button id="btnMenu">القائمة</button>
+  </div>
+</div>
+
+<!-- ================= الكشك ================= -->
+<div id="shop" class="screen">
+  <div class="card" style="max-width:560px">
+    <h2 style="display:flex;justify-content:space-between">
+      <span>الكشك</span><span style="color:#7de08a">نقاطك: <b id="shopPoints">0</b></span>
+    </h2>
+    <div id="shopItems"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnCloseShop">قفل (E)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= الإعدادات ================= -->
+<div id="settings" class="screen">
+  <div class="card settings">
+    <h2>الإعدادات</h2>
+    <label>حساسية الماوس <input id="setSens" type="range" min="0.2" max="2.5" step="0.05" value="1"></label>
+    <label>زاوية الرؤية <input id="setFov" type="range" min="60" max="100" step="1" value="78"></label>
+    <label>الصوت <input id="setVol" type="range" min="0" max="100" step="1" value="80"></label>
+    <label>الجودة
+      <select id="setQuality">
+        <option value="auto">تلقائي</option>
+        <option value="low">خفيف (أسرع)</option>
+        <option value="high">عالي</option>
+      </select>
+    </label>
+    <label>طريقة التحكم
+      <select id="setInput">
+        <option value="auto">تلقائي</option>
+        <option value="touch">لمس</option>
+        <option value="kbm">كيبورد وماوس</option>
+      </select>
+    </label>
+    <label>الانعكاسات <input id="setReflect" type="checkbox" checked></label>
+    <label>اعكس النظر عموديًا <input id="setInvert" type="checkbox"></label>
+    <label>عرض سرعة الإطارات <input id="setFps" type="checkbox"></label>
+    <div class="row" style="margin-top:14px">
+      <button id="btnCloseSettings">تمام</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= رسالة لو المتصفح قديم ================= -->
+<div id="fatal">
+  <div>
+    <h1 style="font-size:26px;margin-bottom:12px">المتصفح مش داعم</h1>
+    <p>اللعبة محتاجة متصفح حديث فيه WebGL 2. جرّب Chrome أو Edge أو Firefox آخر إصدار، وشغّل تسريع الرسومات من إعدادات المتصفح.</p>
+  </div>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/world.js"></script>
+<script src="js/map.js"></script>
+<script src="js/model.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
