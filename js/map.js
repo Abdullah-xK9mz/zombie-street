@@ -503,7 +503,7 @@ WORLD.build = function (gl) {
   }
   // لوحة اسم البوابة
   gateMB.box(0, 3.7, gz, 6.2, 0.9, 0.22, [0.10, 0.14, 0.22], { ao: 1 });
-  gateMB.box(0, 3.7, gz + 0.13, 5.4, 0.55, 0.05, [0.75, 0.90, 1.0], { emi: 0.85, ao: 1 });
+  gateMB.box(0, 3.7, gz + 0.13, 5.4, 0.55, 0.05, [0.30, 0.36, 0.40], { emi: 0.22, ao: 1 });
   const gateMesh = gateMB.build(gl);
   const gateCollider = {
     x0: -6.2, x1: 6.2, y0: 0, y1: 4.2, z0: gz - 0.25, z1: gz + 0.25, gate: true
