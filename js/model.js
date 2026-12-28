@@ -455,6 +455,7 @@ class CharInstance {
     this.clip = null;
     this.clipName = '';
     this.time = 0;
+    this.rate = 1;
     this.blend = 1;
     this.blendSpeed = 5;
     this.boneTex = null;
@@ -473,7 +474,7 @@ class CharInstance {
 
   update(dt, gl) {
     if (!this.clip) return;
-    this.time += dt;
+    this.time += dt * (this.rate || 1);
     const clip = this.clip;
     // نرجع لبداية الأنيميشن لو خلص (ما عدا الموت)
     let dur = 0;
