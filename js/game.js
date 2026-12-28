@@ -75,7 +75,7 @@ const G = {
 //  3) الإعدادات (تتحفظ في المتصفح)
 // ---------------------------------------------------------------------
 const DEFAULT_SETTINGS = {
-  sens: 1.0, fov: 78, volume: 0.8, quality: 'auto', invertY: false, reflect: true, showFps: false,
+  sens: 1.0, fov: 68, volume: 0.8, quality: 'auto', invertY: false, reflect: true, showFps: false,
   charQuality: 'lite',  // lite = مجسمات أخف للنت البطيء | high = النسخة الكاملة
   inputMode: 'auto'     // auto | touch | kbm
 };
@@ -86,6 +86,8 @@ function loadSettings() {
     const raw = localStorage.getItem('zombie_settings');
     if (raw) Object.assign(s, JSON.parse(raw));
   } catch (e) { }
+  // مجال الرؤية القديم (78) كان بيكبّر المسافات ويخلي كل حاجة تبان صغيرة
+  if (s.fov > 72) s.fov = 68;
   G.settings = s;
   return s;
 }
@@ -360,7 +362,7 @@ function newGame() {
 // ---------------------------------------------------------------------
 //  6) تحديث اللاعب
 // ---------------------------------------------------------------------
-const EYE_STAND = 1.68, EYE_CROUCH = 1.05;
+const EYE_STAND = 1.72, EYE_CROUCH = 1.08;
 
 function updatePlayer(dt) {
   const p = G.player, IN = G.IN;
@@ -1254,10 +1256,10 @@ function buildEnv() {
     // في القائمة: كشاف دافي مسلّط على الزومبي (نفس إعدادات اللعب عشان الإضاءة تبان)
     flashPos: inMenu ? MENU_SPOT_POS : eye,
     flashDir: dir,
-    flashCol: inMenu ? [4.0, 3.6, 3.0] : [1.75, 1.58, 1.28],
+    flashCol: inMenu ? [4.0, 3.6, 3.0] : [1.15, 1.04, 0.84],
     flashOn: 1.0,
-    flashInner: inMenu ? 0.88 : 0.94,
-    flashOuter: inMenu ? 0.62 : 0.80,
+    flashInner: inMenu ? 0.88 : 0.97,
+    flashOuter: inMenu ? 0.62 : 0.86,
     pointLights: pl,
     pointCols: plc,
     muzPos: mz,
@@ -1535,9 +1537,9 @@ function drawViewmodel() {
   const bobY = Math.cos(p.bob * 2) * 0.011 * p.bobAmt;
   const ads = p.ads;
 
-  let ox = lerp(0.19, 0.0, ads) + bobX * (1 - ads * 0.8);
-  let oy = lerp(-0.21, -0.10, ads) + bobY * (1 - ads * 0.8);
-  let oz = lerp(-0.60, -0.46, ads) + kick * 0.055;
+  let ox = lerp(0.235, 0.0, ads) + bobX * (1 - ads * 0.8);
+  let oy = lerp(-0.265, -0.115, ads) + bobY * (1 - ads * 0.8);
+  let oz = lerp(-0.46, -0.40, ads) + kick * 0.055;
   let rx = kick * 0.42 + (G.reloading ? Math.sin(Math.min(1, (1 - G.reloadT / w.def.reload)) * Math.PI) * 0.5 : 0);
   let ry = -G.recoilYaw * 0.35;
   let rz = kick * 0.1;
@@ -1545,7 +1547,7 @@ function drawViewmodel() {
   if (G.switchT > 0) oySwitch = -G.switchT * 0.45;
 
   const local = M4.create();
-  M4.compose(local, [ox, oy + oySwitch, oz], ry, 0.85, rx, rz);
+  M4.compose(local, [ox, oy + oySwitch, oz], ry - 0.06, 1.0, rx + 0.045, rz);
   const model = M4.multiply(M4.create(), invView, local);
 
   const tint = G.powerups.instakill > 0 ? [1.0, 0.75, 0.7] : [1, 1, 1];
