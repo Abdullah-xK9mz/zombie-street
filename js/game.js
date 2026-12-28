@@ -179,7 +179,11 @@ async function preloadAssets() {
   let total = 0, done = 0;
   await Promise.all(list.map(async (u) => {
     try {
-      const r = await fetch(u, { method: 'HEAD' });
+      // مهلة صارمة: لو طلب واحد علّق مايوقفش شاشة التحميل على 0% للأبد
+      const ac = new AbortController();
+      const to = setTimeout(() => ac.abort(), 4000);
+      const r = await fetch(u, { method: 'HEAD', signal: ac.signal });
+      clearTimeout(to);
       const n = parseInt(r.headers.get('content-length') || '0', 10);
       total += (n > 0 ? n : 60000);
     } catch (e) { total += 60000; }
