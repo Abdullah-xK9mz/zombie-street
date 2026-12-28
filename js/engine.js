@@ -453,16 +453,30 @@ void main(){
   col += albedo * uVM * (0.65 + 0.35*N.y);
   if(uMaterial == 1){
     // ===== أسفلت حقيقي: حبيبات + رقع + شروخ + خط منتصف مهتر =====
-    float gr = noise2(vWorld.xz * 8.0) * 0.55 + noise2(vWorld.xz * 24.0) * 0.45;
-    float repair = smoothstep(0.56, 0.86, noise2(vWorld.xz * 0.11 + 3.0));
-    float crack = 1.0 - smoothstep(0.0, 0.016, abs(noise2(vWorld.xz * 2.4 + 21.0) - 0.5));
+    vec2 q = vWorld.xz;
+    float gr = noise2(q * 8.0) * 0.55 + noise2(q * 24.0) * 0.45;
+    float repair = smoothstep(0.56, 0.86, noise2(q * 0.11 + 3.0));
     col *= mix(0.84, 1.12, gr);
-    col *= mix(1.0, 0.74, repair);
-    col *= mix(1.0, 0.62, crack);
-    // خط منتصف الطريق، متقطّع ومهتر
-    float dash = step(0.45, fract(vWorld.z * 0.16));
-    float midln = (1.0 - smoothstep(0.06, 0.12, abs(vWorld.x))) * dash * (0.5 + 0.5 * noise2(vWorld.xz * 2.6));
-    col = mix(col, vec3(0.40, 0.36, 0.22), midln * 0.5);
+    col *= mix(1.0, 0.78, repair);
+    // تفاوت كبير: أسفلت قديم/جديد + مسارات عجل غامقة + حواف مستهلكة أفتح
+    float ageA = noise2(q * 0.042 + 91.0);
+    float ageB = noise2(q * 0.135 + 17.0);
+    col *= mix(0.85, 1.11, ageA * 0.7 + ageB * 0.3);
+    float laneT = 1.0 - smoothstep(0.0, 0.85, abs(abs(vWorld.x) - 2.45));
+    col *= mix(1.0, 0.87, laneT);
+    float edgeW = smoothstep(5.0, 6.3, abs(vWorld.x));
+    col *= mix(1.0, 1.09, edgeW);
+    // شروخ: شبكة رفيعة، أغلبها شعرة، ومتجمّعة في مناطق مش منتشرة
+    float crA = 1.0 - smoothstep(0.0, 0.0055, abs(noise2(q * 6.5 + 21.0) - 0.5));
+    float crB = 1.0 - smoothstep(0.0, 0.0090, abs(noise2(q * 14.0 + 4.0) - 0.5));
+    float crM = smoothstep(0.52, 0.86, noise2(q * 0.20 + 60.0));
+    float crk = max(crA * 0.5, crB * 0.85) * (0.28 + 0.72 * crM);
+    col *= mix(1.0, 0.76, crk);
+    // خط منتصف الطريق: باهت ومهتر
+    float dash = step(0.42, fract(vWorld.z * 0.185)) * step(0.05, fract(vWorld.z * 0.021));
+    float midN = noise2(q * 7.5 + 5.0);
+    float midln = (1.0 - smoothstep(0.042, 0.072, abs(vWorld.x))) * dash * smoothstep(0.38, 0.68, midN);
+    col = mix(col, vec3(0.31, 0.28, 0.19), midln * 0.21);
     // ===== البلل في بقع بس، مش الأرض كلها =====
     float w1 = noise2(vWorld.xz * 0.085);
     float w2 = noise2(vWorld.xz * 0.30 + 7.0);
