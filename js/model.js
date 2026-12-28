@@ -390,7 +390,9 @@ class GLModel {
     const h = this.bmax[1] - this.bmin[1];
     this.height = h;
     if (h > 0.0001) this.unitScale = 1.8 / h;
-    this.yOffset = -this.bmin[1] * this.unitScale;
+    // المجسمات اللي فيها هيكل عضمي (Mixamo) أصلها واقف على الأرض في مساحة النود،
+    // فما ينفعش نرفعها بالـbbox الخام (ده كان بيخلي الزومبي يطير في الهوا)
+    this.yOffset = this.boneCount > 0 ? 0 : -this.bmin[1] * this.unitScale;
     this.loaded = true;
     return this;
   }
