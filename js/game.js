@@ -3,6 +3,9 @@
 // =====================================================================
 'use strict';
 
+// ?bevel=0 بيقفل الشامفر من أول لحظة (قبل أي بناء للعالم)
+if (/[?&]bevel=0/.test(location.search)) window.__NOBEVEL = true;
+
 // ---------------------------------------------------------------------
 //  1) إعدادات الأسلحة
 // ---------------------------------------------------------------------
@@ -1937,8 +1940,6 @@ function setTxt(el, key, val) {
 const PERF_N = 120;
 function initPerf() {
   const on = /[?&]stats=1/.test(location.search);
-  // ?bevel=0 بيقفل الشامفر من الأصل (البناء بيحصل بعد السطر ده)
-  if (/[?&]bevel=0/.test(location.search)) window.__NOBEVEL = true;
   G.perf = { on: on, buf: new Float32Array(PERF_N), i: 0, n: 0, acc: 0,
              box: document.getElementById('perf'), txt: document.getElementById('perfTxt') };
   if (G.perf.box) G.perf.box.style.display = on ? 'block' : 'none';
@@ -2133,7 +2134,8 @@ let lastT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!lastT) lastT = now;
-  let dt = (now - lastT) / 1000;
+  const rawDt = (now - lastT) / 1000;   // زمن الفريم الحقيقي قبل أي تثبيت
+  let dt = rawDt;
   lastT = now;
   if (dt > 0.06) dt = 0.06;
   if (dt <= 0) dt = 0.001;
@@ -2169,7 +2171,7 @@ function frame(now) {
   if (G.R.stats) { G.R.stats.dc = 0; G.R.stats.tri = 0; }
   render();
   updateHUD(dt);
-  if (G.perf && G.perf.on) perfTick(dt);
+  if (G.perf && G.perf.on) perfTick(rawDt);
 }
 
 function onResize() {
