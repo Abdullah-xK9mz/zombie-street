@@ -34,6 +34,16 @@ button.primary {
 }
 button.primary:hover { background: linear-gradient(180deg, #e04a35, #96261a); }
 
+/* ---------- أوفرلاي الأداء (F3 / ?stats=1) ---------- */
+#perf {
+  position: fixed; top: 10px; left: 10px; z-index: 60; display: none;
+  direction: ltr; text-align: left;
+  font: 12px/1.45 "Consolas", "Courier New", monospace;
+  color: #b9ffb0; background: rgba(6, 10, 8, .72);
+  border: 1px solid rgba(120, 220, 140, .35); border-radius: 6px;
+  padding: 7px 10px; pointer-events: none; white-space: pre;
+}
+
 /* ---------- شاشة اللعب ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
 #hud .panel {
@@ -249,6 +259,8 @@ canvas { touch-action: none; }
 
 <!-- ================= شاشة اللعب ================= -->
 <div id="hud">
+  <!-- أوفرلاي الأداء: بيتفتح بـ F3 أو ?stats=1 -->
+  <div id="perf"><span id="perfTxt"></span></div>
   <div id="vignette"></div>
   <div id="damage"></div>
 
