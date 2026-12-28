@@ -140,15 +140,15 @@ const randInt = (a, b) => Math.floor(rand(a, b + 1));
 //  2) بناء المجسمات (كله صناديق وأسطوانات — خفيف وسريع)
 //  كل رأس فيه: مكان 3 + اتجاه 3 + لون 3 + ظل زاوية 1 + إضاءة ذاتية 1
 // ---------------------------------------------------------------------
-const VERT_FLOATS = 12;
+const VERT_FLOATS = 13;
 
 class MeshBuilder {
-  constructor() { this.d = []; this.part = 0; }
+  constructor() { this.d = []; this.part = 0; this.mat = 0; }
 
   _v(x, y, z, nx, ny, nz, c, ao, emi) {
     this.d.push(x, y, z, nx, ny, nz,
       Math.pow(c[0], 2.2), Math.pow(c[1], 2.2), Math.pow(c[2], 2.2),
-      ao, emi, this.part);
+      ao, emi, this.part, this.mat);
   }
 
   // مثلث واحد
@@ -172,7 +172,7 @@ class MeshBuilder {
     const n = [0, 1, 0];
     const v = (p, c) => {
       this.d.push(p[0], p[1], p[2], n[0], n[1], n[2],
-        Math.pow(c[0], 2.2), Math.pow(c[1], 2.2), Math.pow(c[2], 2.2), ao, emi, this.part);
+        Math.pow(c[0], 2.2), Math.pow(c[1], 2.2), Math.pow(c[2], 2.2), ao, emi, this.part, this.mat);
     };
     v(p0, cBot); v(p1, cBot); v(p2, cTop);
     v(p0, cBot); v(p2, cTop); v(p3, cTop);
@@ -248,6 +248,7 @@ class MeshBuilder {
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 36);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 40);
     gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, stride, 44);
+    gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, stride, 48);
     gl.bindVertexArray(null);
     return { vao, vbo, count: this.d.length / VERT_FLOATS, triCount: this.d.length / VERT_FLOATS / 3 };
   }
@@ -263,11 +264,12 @@ layout(location=2) in vec3 aCol;
 layout(location=3) in float aAO;
 layout(location=4) in float aEmi;
 layout(location=5) in float aPart;
+layout(location=6) in float aMat;
 uniform mat4 uVP;
 uniform mat4 uModel;
 uniform int uSkinned;
 uniform mat4 uParts[8];
-out vec3 vWorld; out vec3 vNrm; out vec3 vCol; out float vAO; out float vEmi;
+out vec3 vWorld; out vec3 vNrm; out vec3 vCol; out float vAO; out float vEmi; out float vMat;
 void main(){
   vec4 p = vec4(aPos, 1.0);
   vec3 n = aNrm;
@@ -279,13 +281,18 @@ void main(){
   vec4 w = uModel * p;
   vWorld = w.xyz;
   vNrm = mat3(uModel) * n;
-  vCol = aCol; vAO = aAO; vEmi = aEmi;
+  vCol = aCol; vAO = aAO; vEmi = aEmi; vMat = aMat;
   gl_Position = uVP * w;
 }`;
 
 const FS_MAIN = `#version 300 es
 precision highp float;
-in vec3 vWorld; in vec3 vNrm; in vec3 vCol; in float vAO; in float vEmi;
+precision highp sampler2DArray;
+in vec3 vWorld; in vec3 vNrm; in vec3 vCol; in float vAO; in float vEmi; in float vMat;
+uniform sampler2DArray uMatC;
+uniform sampler2DArray uMatN;
+uniform float uMatOn;
+uniform float uMatScale[8];
 out vec4 o;
 uniform vec3 uCam;
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol;
@@ -317,12 +324,28 @@ void main(){
   vec3 N = normalize(vNrm);
   vec3 V = normalize(uCam - vWorld);
   vec3 albedo = vCol * uTint;
+  float rough = 0.85;
+  if(uMatOn > 0.5 && vMat > 0.5){
+    int mi = int(vMat + 0.5) - 1;
+    float sc = uMatScale[mi];
+    vec3 an = abs(N);
+    vec2 muv; vec3 tg; vec3 bt;
+    if(an.y >= an.x && an.y >= an.z){ muv = vWorld.xz; tg = vec3(1.0,0.0,0.0); bt = vec3(0.0,0.0,1.0); }
+    else if(an.x >= an.z){ muv = vec2(vWorld.z, vWorld.y); tg = vec3(0.0,0.0,1.0); bt = vec3(0.0,1.0,0.0); }
+    else { muv = vec2(vWorld.x, vWorld.y); tg = vec3(1.0,0.0,0.0); bt = vec3(0.0,1.0,0.0); }
+    vec4 cs = texture(uMatC, vec3(muv * sc, float(mi)));
+    vec3 ns = texture(uMatN, vec3(muv * sc, float(mi))).xyz * 2.0 - 1.0;
+    rough = cs.a;
+    N = normalize(N + (tg * ns.x + bt * ns.y) * 0.5);
+    albedo = cs.rgb * mix(vec3(1.0), vCol * 2.1, 0.42) * uTint * 0.82;
+  }
   float ao = clamp(vAO, 0.0, 1.0);
   vec3 amb = mix(uGndCol, uSkyCol, N.y*0.5+0.5) * ao;
   float ndl = max(dot(N, uSunDir), 0.0);
   vec3 col = albedo * (amb + uSunCol*ndl*ao);
   vec3 H = normalize(uSunDir + V);
-  col += uSunCol * pow(max(dot(N,H),0.0), 40.0) * uShiny * ndl * 0.7;
+  float sp = mix(130.0, 8.0, clamp(rough, 0.0, 1.0));
+  col += uSunCol * pow(max(dot(N,H),0.0), sp) * uShiny * ndl * (1.55 - rough) * 0.9;
   if(uFlashOn > 0.0){
     vec3 Lv = uFlashPos - vWorld; float d = length(Lv); vec3 L = Lv/max(d,0.001);
     float cone = smoothstep(uFlashOuter, uFlashInner, dot(-L, uFlashDir));
@@ -356,6 +379,13 @@ void main(){
     float k = clamp(uReflStr * (0.12 + 0.88*fres) * (0.45 + 0.55*wet), 0.0, 0.72);
     col = mix(col, refl, k);
   }
+  // غبار ووساخ كبيرة الحجم + تغميق تحت الحيوط
+  {
+    float g1 = noise2(vWorld.xz * 0.07);
+    float g2 = noise2(vWorld.xz * 0.33 + 11.0);
+    col *= mix(0.80, 1.06, g1 * 0.65 + g2 * 0.35);
+    if(N.y < 0.65) col *= mix(0.70, 1.0, smoothstep(0.0, 1.9, vWorld.y));
+  }
   float dist = length(uCam - vWorld);
   float f = 1.0 - exp(-uFogDensity*uFogDensity*dist*dist);
   col = mix(col, uFogCol, clamp(f, 0.0, 1.0));
@@ -382,6 +412,8 @@ void main(){ o = vCol; }`;
 // ---------------------------------------------------------------------
 //  4) الرسم: برنامجين + مخزن انعكاس + رسم
 // ---------------------------------------------------------------------
+const MAT_SCALE = new Float32Array([1.55, 1.75, 1.35, 2.30, 1.25, 1.10, 2.60, 1.45]);
+
 class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -478,6 +510,27 @@ class Renderer {
     this.fbReady = true;
   }
 
+  // وحدات نسيج الماتيريال: دامي 1×1 قبل التحميل عشان مفيش تعارض أنواع
+  initMatUnits() {
+    const gl = this.gl, u = this.pMain.u;
+    const dum = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, dum);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+      new Uint8Array([128, 128, 128, 255]));
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.useProgram(this.pMain.prog);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, dum);
+    gl.uniform1i(u.uMatC, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, dum);
+    gl.uniform1i(u.uMatN, 2);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(u.uMatOn, 0.0);
+    gl.uniform1fv(u.uMatScale, MAT_SCALE);
+  }
+
   setCamera(cam) {
     this.cam = cam;
     M4.perspective(this.proj, cam.fov * Math.PI / 180, this.w / this.h, 0.05, 200);
@@ -498,9 +551,56 @@ class Renderer {
     const u = this.pMain.u;
     gl.useProgram(this.pMain.prog);
     gl.uniform2f(u.uRes, this.w, this.h);
-    gl.uniform1f(u.uReflStr, this.reflectOn ? 0.85 : 0.0);
+    gl.uniform1f(u.uReflStr, this.reflectOn ? 0.62 : 0.0);
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1i(u.uRefl, 0);
+  }
+
+  // تحميل أطالس الماتيريال (WebP) وبناء texture array لكل نوع
+  loadMaterials(urlC, urlN, layers) {
+    const gl = this.gl;
+    const N = layers || 8;
+    const S = 256;
+    const make = (url) => new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+        gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, S, S, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, S);
+        for (let i = 0; i < N; i++) {
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, i * S);
+          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        }
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        res(t);
+      };
+      img.onerror = () => res(null);
+      img.src = url;
+    });
+    return Promise.all([make(urlC), make(urlN)]).then(([c, n]) => {
+      if (!c || !n) return false;
+      this.matC = c; this.matN = n;
+      const u = this.pMain.u;
+      gl.useProgram(this.pMain.prog);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c);
+      gl.uniform1i(u.uMatC, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, n);
+      gl.uniform1i(u.uMatN, 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(u.uMatOn, 1.0);
+      // مقاس البلاطة بالمتر لكل مادة (أكبر = بلاطة أصغر)
+      gl.uniform1fv(u.uMatScale, MAT_SCALE);
+      this.matReady = true;
+      return true;
+    });
   }
 
   _setEnv(p, env) {
