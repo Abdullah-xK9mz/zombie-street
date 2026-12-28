@@ -1,5 +1,5 @@
 // كاش اللعبة: أول زيارة بتحمّل، وبعد كده كل حاجة من الكاش
-const CACHE = 'zombie-v3';
+const CACHE = 'zombie-v4';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
