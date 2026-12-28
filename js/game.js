@@ -142,6 +142,88 @@ function initGame() {
   setupMenus();
   applySettings();
   requestAnimationFrame(frame);
+  const rb = document.getElementById('ldRetry');
+  if (rb) rb.onclick = () => startLoading();
+  (window.__swReady || Promise.resolve()).then(() => startLoading());
+}
+
+
+// =====================================================================
+//  التحميل: بنعدّي كل الأصول بالبايت، بنخزّنها في الكاش، وبنعرض نسبة حقيقية
+// =====================================================================
+function assetList() {
+  const a = [
+    'tex/mat_color.webp', 'tex/mat_norm.webp',
+    'models/z/lite/zombie-walker.glb'
+  ];
+  const seen = {};
+  for (const g in SND_LIST) for (const n of (SND_LIST[g] || [])) {
+    if (seen[n]) continue; seen[n] = 1;
+    a.push('audio/' + n + '.ogg');
+  }
+  a.push('audio/amb/street.ogg', 'audio/amb/siren.ogg');
+  return a;
+}
+
+function setLoadUI(pct, txt) {
+  const f = document.getElementById('ldFill'), p = document.getElementById('ldPct'), t = document.getElementById('ldTxt');
+  if (f) f.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
+  if (p) p.textContent = Math.round(pct) + '%';
+  if (t && txt) t.textContent = txt;
+}
+
+async function preloadAssets() {
+  const list = assetList();
+  let total = 0, done = 0;
+  await Promise.all(list.map(async (u) => {
+    try {
+      const r = await fetch(u, { method: 'HEAD' });
+      const n = parseInt(r.headers.get('content-length') || '0', 10);
+      total += (n > 0 ? n : 60000);
+    } catch (e) { total += 60000; }
+  }));
+  if (!total) total = list.length * 60000;
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i];
+    const r = await fetch(u, { cache: 'force-cache' });
+    if (!r.ok) throw new Error('failed ' + u);
+    const len = parseInt(r.headers.get('content-length') || '0', 10);
+    if (r.body && r.body.getReader) {
+      const rd = r.body.getReader();
+      let got = 0;
+      for (;;) {
+        const { done: d, value } = await rd.read();
+        if (d) break;
+        got += value.length; done += value.length;
+        setLoadUI(done / total * 100, 'بنجهّز المدينة… ' + (i + 1) + '/' + list.length);
+      }
+      if (!len || got < len) done += Math.max(0, (len || 0) - got);
+    } else {
+      done += len || 60000;
+    }
+    setLoadUI(done / total * 100, 'بنجهّز المدينة… ' + (i + 1) + '/' + list.length);
+  }
+  setLoadUI(100, 'جاهز');
+}
+
+function startLoading() {
+  const box = document.getElementById('loader');
+  const err = document.getElementById('ldErr');
+  if (err) err.style.display = 'none';
+  if (box) { box.style.display = 'flex'; box.classList.remove('done'); }
+  const menu = document.getElementById('menu');
+  if (menu) menu.style.display = 'none';
+  preloadAssets().then(() => {
+    if (box) box.classList.add('done');
+    setTimeout(() => { if (box) box.style.display = 'none'; }, 600);
+    if (menu) menu.style.display = 'flex';
+    G.loaded = true;
+  }).catch((e) => {
+    console.warn('preload failed', e);
+    const t = document.getElementById('ldErrTxt');
+    if (t) t.textContent = 'التحميل وقف عند ' + (e && e.message ? e.message.replace('failed ', '') : 'ملف') + ' — اتأكد من النت وجرّب تاني.';
+    if (err) err.style.display = 'block';
+  });
 }
 
 // =====================================================================
