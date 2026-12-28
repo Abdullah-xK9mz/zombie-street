@@ -1007,7 +1007,7 @@ WORLD.ruinFacade = function (mb, solid, deco, colliders, lights) {
       const ny = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag;
       const dx = nx - px, dy = ny - py, dz = nz - pz;
       const len = Math.hypot(dx, dy, dz);
-      deco((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2, len, 0.018, 0.018, [0.13, 0.13, 0.14],
+      deco((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2, len, 0.008, 0.008, [0.21, 0.21, 0.22],
         { rotY: Math.atan2(dx, dz), rotX: -Math.asin(dy / Math.max(len, 0.001)), ao: 1 });
       px = nx; py = ny; pz = nz;
     }
