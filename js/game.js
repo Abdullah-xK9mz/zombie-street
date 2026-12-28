@@ -187,8 +187,22 @@ async function preloadAssets() {
   if (!total) total = list.length * 60000;
   for (let i = 0; i < list.length; i++) {
     const u = list[i];
-    const r = await fetch(u, { cache: 'force-cache' });
-    if (!r.ok) throw new Error('failed ' + u);
+    // بنجرّب 3 مرات؛ لو الملف ناقص أو النت قطع، بنكمّل بدل ما اللعبة تقف خالص
+    let r = null;
+    for (let att = 0; att < 3; att++) {
+      try {
+        r = await fetch(u, { cache: att === 0 ? 'force-cache' : 'reload' });
+        if (r.ok) break;
+      } catch (e) { r = null; }
+      await new Promise((ok) => setTimeout(ok, 350 * (att + 1)));
+    }
+    if (!r || !r.ok) {
+      G.missing = (G.missing || []).concat(u);
+      console.warn('ملف مش موجود، هنكمّل من غيره:', u);
+      done += 60000;
+      setLoadUI(done / total * 100, 'بنجهّز المدينة… ' + (i + 1) + '/' + list.length);
+      continue;
+    }
     const len = parseInt(r.headers.get('content-length') || '0', 10);
     if (r.body && r.body.getReader) {
       const rd = r.body.getReader();
@@ -1414,7 +1428,7 @@ function render() {
 
   // ---- الانعكاس ----
   if (R.beginReflection()) {
-    R.drawMesh(G.world.sky, IDENT, { material: 2, raw: true });
+    R.drawMesh(G.world.sky, IDENT, { material: (G.skyReady ? 4 : 2), raw: true });
     R.drawMesh(G.world.static, IDENT);
     drawZombies(true);
     R.endReflection();
@@ -1422,7 +1436,7 @@ function render() {
 
   // ---- الصورة الأساسية ----
   R.beginMain();
-  R.drawMesh(G.world.sky, IDENT, { material: 2, raw: true });
+  R.drawMesh(G.world.sky, IDENT, { material: (G.skyReady ? 4 : 2), raw: true });
   R.drawMesh(G.world.static, IDENT);
   if (inMenu && G.menuChar) {
     const mm = M4.create();
@@ -2108,4 +2122,5 @@ function onResize() {
 window.addEventListener('load', () => {
   initGame();
 });
+
 
