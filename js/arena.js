@@ -514,6 +514,38 @@ WORLD.build = function (gl) {
   spawns.push([-20, 0, -20], [20, 0, -20], [-20, 0, 20], [20, 0, 20]);
 
   // ------------------------------------------------------------------
+  //  السما: قبة كروية حقيقية
+  //  الصندوق القديم (buildSky) كان بيوزّع البانوراما على وشوش مربعة كبيرة،
+  //  وفي ساحة مفتوحة زي دي كان بيطلع بقع ضلمة عملاقة فوق اللاعب. القبة
+  //  بتخلي الماتيريال 4 (اللي بتاخد اتجاه الشعاع من مكان الفيرتكس) تتوزّع
+  //  صح من الأفق لحد القمة.
+  // ------------------------------------------------------------------
+  const buildDome = (gl) => {
+    const dm = new MeshBuilder();
+    const R = 190, SEG = 48, RINGS = 20;
+    const gam = (c) => [Math.pow(c[0], 1 / 2.2), Math.pow(c[1], 1 / 2.2), Math.pow(c[2], 1 / 2.2)];
+    const LA0 = -0.42, LA1 = Math.PI / 2;   // نبدأ تحت الأفق شوية، الحيط بيغطي الباقي
+    const P = (la, lo) => [Math.cos(la) * Math.cos(lo) * R, Math.sin(la) * R, Math.cos(la) * Math.sin(lo) * R];
+    const col = (la) => {
+      const t = Math.max(0, Math.min(1, (la - LA0) / (LA1 - LA0)));
+      if (t < 0.16) return [0.30, 0.19, 0.16];    // وهج الأفق
+      if (t < 0.34) return [0.15, 0.12, 0.17];    // انتقال
+      return [0.035, 0.042, 0.085];               // ليل
+    };
+    for (let i = 0; i < RINGS; i++) {
+      const la0 = LA0 + (LA1 - LA0) * (i / RINGS);
+      const la1 = LA0 + (LA1 - LA0) * ((i + 1) / RINGS);
+      const c0 = gam(col(la0));
+      for (let j = 0; j < SEG; j++) {
+        const lo0 = (j / SEG) * Math.PI * 2, lo1 = ((j + 1) / SEG) * Math.PI * 2;
+        dm.tri(P(la0, lo0), P(la0, lo1), P(la1, lo1), c0, 1, 0);
+        dm.tri(P(la0, lo0), P(la1, lo1), P(la1, lo0), c0, 1, 0);
+      }
+    }
+    return dm.build(gl);
+  };
+
+  // ------------------------------------------------------------------
   //  النتيجة
   // ------------------------------------------------------------------
   const nav = WORLD.buildNav(navRects, colliders);
@@ -523,7 +555,7 @@ WORLD.build = function (gl) {
     gateInfo: { collider: null, z: -HALF, kiosk: [kioskX, kioskZ] },
     static: mb.build(gl),
     floor: fb.build(gl),
-    sky: WORLD.buildSky(gl),
+    sky: buildDome(gl),
     colliders, lights, spawns, nav, navRects,
     playerStart: [0, 0, 18],
     size: 68
