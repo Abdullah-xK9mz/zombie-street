@@ -452,14 +452,29 @@ void main(){
   col += emiT;
   col += albedo * uVM * (0.65 + 0.35*N.y);
   if(uMaterial == 1){
+    // ===== أسفلت حقيقي: حبيبات + رقع + شروخ + خط منتصف مهتر =====
+    float gr = noise2(vWorld.xz * 8.0) * 0.55 + noise2(vWorld.xz * 24.0) * 0.45;
+    float repair = smoothstep(0.56, 0.86, noise2(vWorld.xz * 0.11 + 3.0));
+    float crack = 1.0 - smoothstep(0.0, 0.016, abs(noise2(vWorld.xz * 2.4 + 21.0) - 0.5));
+    col *= mix(0.84, 1.12, gr);
+    col *= mix(1.0, 0.74, repair);
+    col *= mix(1.0, 0.62, crack);
+    // خط منتصف الطريق، متقطّع ومهتر
+    float dash = step(0.45, fract(vWorld.z * 0.16));
+    float midln = (1.0 - smoothstep(0.06, 0.12, abs(vWorld.x))) * dash * (0.5 + 0.5 * noise2(vWorld.xz * 2.6));
+    col = mix(col, vec3(0.40, 0.36, 0.22), midln * 0.5);
+    // ===== البلل في بقع بس، مش الأرض كلها =====
+    float w1 = noise2(vWorld.xz * 0.085);
+    float w2 = noise2(vWorld.xz * 0.30 + 7.0);
+    float wet = smoothstep(0.46, 0.74, w1 * 0.62 + w2 * 0.38);
+    col *= mix(1.0, 0.72, wet);
     vec2 uv = gl_FragCoord.xy / uRes;
     vec2 rip = vec2(sin(vWorld.z*0.6 + uTime*0.7), cos(vWorld.x*0.55 + uTime*0.5)) * 0.0016;
-    float wet = noise2(vWorld.xz*0.4);
-    uv += rip * (0.35 + wet);
+    uv += rip * wet;
     // نسيج الانعكاس مخزّن بجاما، نرجعه خطي قبل المزج
     vec3 refl = pow(texture(uRefl, clamp(uv, vec2(0.002), vec2(0.998))).rgb, vec3(2.2));
     float fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-    float k = clamp(uReflStr * (0.12 + 0.88*fres) * (0.45 + 0.55*wet), 0.0, 0.72);
+    float k = clamp(uReflStr * (0.05 + 0.95*fres) * wet, 0.0, 0.60);
     col = mix(col, refl, k);
   }
   // غبار ووساخ كبيرة الحجم + تغميق تحت الحيوط
