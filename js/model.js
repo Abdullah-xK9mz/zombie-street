@@ -188,7 +188,7 @@ class GLModel {
     this.loaded = false;
   }
 
-  async load(gl, url, texUrl) {
+  async load(gl, url, texUrl, opts) {
     const res = await fetch(url);
     if (!res.ok) throw new Error('مش قادر أحمّل ' + url);
     const buf = await res.arrayBuffer();
@@ -264,8 +264,56 @@ class GLModel {
       textures.push(tex);
     }
 
+    // مصفوفات العقد العالمية — المجسمات اللي مش بالعظام (زي الأسلحة) بتحتاجها
+    const trsMat = (t, q, sc) => {
+      const x = q[0], y = q[1], z = q[2], w = q[3];
+      const x2 = x + x, y2 = y + y, z2 = z + z;
+      const xx = x * x2, xy = x * y2, xz = x * z2;
+      const yy = y * y2, yz = y * z2, zz = z * z2;
+      const wx = w * x2, wy = w * y2, wz = w * z2;
+      const sx = sc[0], sy = sc[1], sz = sc[2];
+      return new Float32Array([
+        (1 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0,
+        (xy - wz) * sy, (1 - (xx + zz)) * sy, (yz + wx) * sy, 0,
+        (xz + wy) * sz, (yz - wx) * sz, (1 - (xx + yy)) * sz, 0,
+        t[0], t[1], t[2], 1
+      ]);
+    };
+    const mul4 = (a, b) => {
+      const o = new Float32Array(16);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+        o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      }
+      return o;
+    };
+    const _world = new Array(nodes.length).fill(null);
+    const nodeWorld = (i) => {
+      if (i < 0 || i >= nodes.length) return null;
+      if (_world[i]) return _world[i];
+      const n = nodes[i];
+      const loc = n.matrix ? new Float32Array(n.matrix) : trsMat(n.t, n.r, n.s);
+      const par = n.parent >= 0 ? nodeWorld(n.parent) : null;
+      _world[i] = par ? mul4(par, loc) : loc;
+      return _world[i];
+    };
+    const meshNode = {};
+    nodes.forEach((n, i) => { if (n.mesh >= 0 && meshNode[n.mesh] === undefined) meshNode[n.mesh] = i; });
+    // عقدة -> رقمها في قائمة عظام أول سكين (عشان المجسمات الثابتة المربوطة بعظمة)
+    const jointNodeToSlot = {};
+    (this.skins[0] ? this.skins[0].joints : []).forEach((nd, i) => { jointNodeToSlot[nd] = i; });
+    const attachOf = (nodeIdx) => {
+      let nd = nodeIdx;
+      while (nd >= 0) {
+        if (jointNodeToSlot[nd] !== undefined) return nd;
+        nd = nodes[nd].parent;
+      }
+      return -1;
+    };
+
     // المجسمات
+    let mi = -1;
     for (const m of (g.meshes || [])) {
+      mi++;
       for (const pr of m.primitives) {
         const attrs = pr.attributes;
         const pos = readAccessor(g, bin, attrs.POSITION);
@@ -275,9 +323,17 @@ class GLModel {
         const weights = attrs.WEIGHTS_0 !== undefined ? readAccessor(g, bin, attrs.WEIGHTS_0) : null;
         const idx = pr.indices !== undefined ? readIndices(g, bin, pr.indices) : null;
         const vcount = pos.length / 3;
+        // مصفوفة العقدة: بتتطبق على المجسمات اللي مش بالعظام (الأسلحة مثلاً)
+        const nmat = joints ? null : (meshNode[mi] !== undefined ? nodeWorld(meshNode[mi]) : null);
         // حدود المجسم
         for (let i = 0; i < pos.length; i += 3) {
-          const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+          let x = pos[i], y = pos[i + 1], z = pos[i + 2];
+          if (nmat) {
+            const tx = nmat[0] * x + nmat[4] * y + nmat[8] * z + nmat[12];
+            const ty = nmat[1] * x + nmat[5] * y + nmat[9] * z + nmat[13];
+            const tz = nmat[2] * x + nmat[6] * y + nmat[10] * z + nmat[14];
+            x = tx; y = ty; z = tz;
+          }
           if (x < this.bmin[0]) this.bmin[0] = x;
           if (y < this.bmin[1]) this.bmin[1] = y;
           if (z < this.bmin[2]) this.bmin[2] = z;
@@ -317,7 +373,17 @@ class GLModel {
           tex = textures[0];
         }
         const bcf = (matIdx && matIdx.pbrMetallicRoughness && matIdx.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
-        this.prims.push({ vao, count, indexed: !!idx, tex, color: [bcf[0], bcf[1], bcf[2]], mat: pr.material === undefined ? 0 : pr.material });
+        const rec = { vao, count, indexed: !!idx, tex, color: [bcf[0], bcf[1], bcf[2]], mat: pr.material === undefined ? 0 : pr.material, nodeMat: nmat };
+        // بنحتفظ بالرؤوس الخام للأسلحة بس (مش للزومبي) عشان نحسب الحدود الحقيقية بعد العظام
+        if (opts && opts.keepSkin) { rec.pos = pos; rec.joints = joints; rec.weights = weights; }
+        // مجسم ثابت مربوط بعظمة: بيتحرك مع العظمة وقت الأنيميشن
+        if (!joints && nmat && meshNode[mi] !== undefined) {
+          const anc = attachOf(meshNode[mi]);
+          if (anc >= 0) {
+            rec.boneAttach = { node: anc, invBind: M4.invert(M4.create(), nodeWorld(anc)) };
+          }
+        }
+        this.prims.push(rec);
       }
     }
 
@@ -475,17 +541,20 @@ class CharInstance {
   }
 
   update(dt, gl) {
-    if (!this.clip) return;
-    this.time += dt * (this.rate || 1);
+    // مفيش أنيميشن؟ (زي دراعات المسدس) بنحسب وضع البايند بوست برضه
+    // عشان العظام تتحسب والمجسم يترسم في مكانه الصح
     const clip = this.clip;
-    // نرجع لبداية الأنيميشن لو خلص (ما عدا الموت)
-    let dur = 0;
-    for (const ch of clip.channels) {
-      const t = ch.times;
-      if (t.length) dur = Math.max(dur, t[t.length - 1]);
+    if (clip) {
+      this.time += dt * (this.rate || 1);
+      // نرجع لبداية الأنيميشن لو خلص (ما عدا الموت)
+      let dur = 0;
+      for (const ch of clip.channels) {
+        const t = ch.times;
+        if (t.length) dur = Math.max(dur, t[t.length - 1]);
+      }
+      this.duration = dur;
+      if (this.time > dur && this.loop !== false) this.time = this.time % Math.max(0.001, dur);
     }
-    this.duration = dur;
-    if (this.time > dur && this.loop !== false) this.time = this.time % Math.max(0.001, dur);
 
     // نصفّر التحويلات لأنيميشن
     const nd = this.nodes;
@@ -497,7 +566,7 @@ class CharInstance {
     }
 
     // نطبّق قنوات الأنيميشن
-    for (const ch of clip.channels) {
+    for (const ch of (clip ? clip.channels : [])) {
       const t = ch.times, v = ch.values;
       if (!t.length) continue;
       const n = nd[ch.node];
@@ -584,10 +653,10 @@ class CharInstance {
 const Models = {
   cache: {},
   gl: null,
-  async load(name, url, texUrl) {
+  async load(name, url, texUrl, opts) {
     if (this.cache[name]) return this.cache[name];
     const m = new GLModel();
-    await m.load(this.gl, url, texUrl);
+    await m.load(this.gl, url, texUrl, opts);
     this.cache[name] = m;
     return m;
   },

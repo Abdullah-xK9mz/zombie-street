@@ -133,6 +133,7 @@ function initGame() {
 
   Models.gl = G.R.gl;
   loadCharacters();
+  loadWeaponModels();
 
   G.alpha = new QuadBatch(G.R.gl, 3000);
   G.additive = new QuadBatch(G.R.gl, 3000);
@@ -365,6 +366,167 @@ async function loadCharacters() {
   }, 1500);
 }
 
+// ---------------------------------------------------------------------
+//  مجسمات الأسلحة الحقيقية (GLB) — تتحمّل في الخلفية، ولو فشلت نرجع للمجسم الكودي
+// ---------------------------------------------------------------------
+const WM_FILES = {
+  pistol: 'models/w/rig.glb',
+  rifle: 'models/w/rigakm.glb',
+  smg: 'models/w/smg.glb',
+  shotgun: 'models/w/shotgun.glb',
+  sniper: 'models/w/sniper.glb'
+};
+// الطول الحقيقي للسلاح بالمتر (من الآخر للماسورة) + حوالي 0.45 م دراع ظاهرة في المجسم
+const WM_GUNLEN = { pistol: 0.19, rifle: 0.88, smg: 0.45, shotgun: 1.00, sniper: 1.20 };
+const WM_ARMLEN = 0.45;
+// مكان السلاح في إطار الكاميرا
+const WM_POS = {
+  pistol:  [0.14, -0.12, -0.36],
+  rifle:   [0.18, -0.186, -0.40],
+  smg:     [0.17, -0.19, -0.50],
+  shotgun: [0.18, -0.12, -0.45],
+  sniper:  [0.18, -0.14, -0.45]
+};
+// اتجاه كل سلاح جوه الإطار: المجسمات متعاملة والماسورة على محور X
+// فـ yaw سالب بيلف الماسورة لجوه الشاشة، و roll بيميلها شوية لفوق
+const WM_ORI = {
+  pistol:  { yaw: 0, pitch: -1.5708, roll: 0, mul: 0.80 },
+  rifle:   { yaw: -1.30, pitch: 0, roll: -0.05, mul: 0.70 },
+  smg:     { yaw: 1.57, pitch: 0, roll: -0.05, mul: 0.50 },
+  shotgun: { yaw: 1.57, pitch: 0, roll: -0.05, mul: 0.50 },
+  sniper:  { yaw: 0, pitch: 0, roll: -0.05, mul: 0.50 }
+};
+const VM_FOV = 50;
+// فيه إيدين جوّه الملف نفسه (مجسمات J-Toastie)؟
+// الإيدين المشتركة لسه بتتعاير — نشغّلها لما تبقى مظبوطة
+const WM_ARMS_ON = false;
+const WM_HANDS = { pistol: false, rifle: true };
+// الوضع الثابت اللي بنثبّت عليه كل سلاح (Grip عند المسدس هو وضع الإمساك)
+const WM_CLIP = { pistol: 'Grip' };
+
+function vmFit(m, targetLen) {
+  const sx = m.bmax[0] - m.bmin[0], sy = m.bmax[1] - m.bmin[1], sz = m.bmax[2] - m.bmin[2];
+  const len = Math.max(sx, sy, sz) || 1;
+  return { s: targetLen / len, c: [(m.bmin[0] + m.bmax[0]) / 2, (m.bmin[1] + m.bmax[1]) / 2, (m.bmin[2] + m.bmax[2]) / 2] };
+}
+
+// الحدود الحقيقية للمجسم بعد ما العظام تتطبق (الوضع اللي هنرسمه بيه فعلاً)
+function vmFitSkinned(m, inst, targetLen) {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  const bones = inst && inst.bones;
+  for (const pr of m.prims) {
+    if (!pr.pos) continue;
+    const pos = pr.pos, jt = pr.joints, wt = pr.weights;
+    const skinned = !!(bones && jt && wt);
+    const nm = pr.nodeMat;
+    for (let i = 0; i < pos.length; i += 3) {
+      const px = pos[i], py = pos[i + 1], pz = pos[i + 2];
+      let x, y, z;
+      if (skinned) {
+        x = 0; y = 0; z = 0;
+        const o4 = (i / 3) * 4;
+        for (let k = 0; k < 4; k++) {
+          const w = wt[o4 + k];
+          if (!w) continue;
+          const b = jt[o4 + k] * 16;
+          x += w * (bones[b] * px + bones[b + 4] * py + bones[b + 8] * pz + bones[b + 12]);
+          y += w * (bones[b + 1] * px + bones[b + 5] * py + bones[b + 9] * pz + bones[b + 13]);
+          z += w * (bones[b + 2] * px + bones[b + 6] * py + bones[b + 10] * pz + bones[b + 14]);
+        }
+      } else if (nm) {
+        let mm = nm;
+        if (pr.boneAttach && inst && inst.world && inst.world[pr.boneAttach.node]) {
+          const jw = inst.world[pr.boneAttach.node];
+          const rel = M4.multiply(M4.create(), jw, pr.boneAttach.invBind);
+          mm = M4.multiply(M4.create(), rel, nm);
+        }
+        x = mm[0] * px + mm[4] * py + mm[8] * pz + mm[12];
+        y = mm[1] * px + mm[5] * py + mm[9] * pz + mm[13];
+        z = mm[2] * px + mm[6] * py + mm[10] * pz + mm[14];
+      } else { x = px; y = py; z = pz; }
+      if (x < lo[0]) lo[0] = x; if (y < lo[1]) lo[1] = y; if (z < lo[2]) lo[2] = z;
+      if (x > hi[0]) hi[0] = x; if (y > hi[1]) hi[1] = y; if (z > hi[2]) hi[2] = z;
+    }
+  }
+  if (lo[0] > hi[0]) return null;
+  const len = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1;
+  return {
+    s: targetLen / len,
+    c: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
+    len,
+    box: [lo, hi]
+  };
+}
+
+function loadWeaponModels() {
+  G.wmodels = {};
+  for (const id in WM_FILES) {
+    Models.load('w_' + id, WM_FILES[id], null, { keepSkin: true }).then((m) => {
+      // الوضع الافتراضي (Idle) بيجمع الإيدين حوالين السلاح — من غيره الإيدين مفرودة
+      if (m.boneCount > 0) {
+        m.inst = new CharInstance(m);
+        const want = WM_CLIP[id] || 'Idle';
+        const idle = resolveClip(m, want) || Object.keys(m.clips).find((k) => new RegExp(want, 'i').test(k)) || Object.keys(m.clips)[0];
+        if (idle) m.inst.play(idle, 10);
+        m.inst.blend = 1; // نبدأ من الوضع النهائي مش من الصفر
+        // نثبّت الوضع عند لحظة معينة من الأنيميشن، عشان السلاح ما يتمايلش بين الفريمات
+        if (m.inst.update) m.inst.update(0.45, G.R.gl);
+        m.frozen = true;
+      }
+      // مسدس J-Toastie: دراعاته مش متحركة مع العظام (بتفضل مفرودة بعيد عن السلاح)
+      // فبنشيل أي جزء بعيد عن كتلة السلاح، والدراعات المشتركة هي اللي بترسم معاه
+      let armsInside = true;
+      if (id === 'pistol') {
+        const keep = m.prims.filter((pr) => {
+          const f = vmFitSkinned({ prims: [pr] }, m.inst, 1);
+          return f && f.len < 10;
+        });
+        if (keep.length) { m.prims = keep; armsInside = false; }
+      }
+      m.fit = vmFitSkinned(m, m.inst, (WM_GUNLEN[id] || 0.5) + (armsInside ? WM_ARMLEN : 0)) || vmFit(m, 0.6);
+      G.wmodels[id] = m;
+    }).catch((e) => { console.warn('weapon model failed', id, e); });
+  }
+  // معايرة: نعيد تثبيت وضع السلاح عند لحظة معينة من أنيميشن الـ Idle
+  G.reposeWeapons = function (t) {
+    const one = (m, id) => {
+      if (!m || !m.inst) return;
+      m.inst.time = 0;
+      m.inst.blend = 1;
+      m.inst.update(t, G.R.gl);
+      m.frozen = true;
+      if (id) m.fit = vmFitSkinned(m, m.inst, (WM_GUNLEN[id] || 0.5) + WM_ARMLEN) || m.fit;
+    };
+    for (const id in G.wmodels) one(G.wmodels[id], id);
+    if (G.warms) one(G.warms, null);
+  };
+  // الإيدين المشتركة للأسلحة اللي من غير إيدين
+  Models.load('w_arms', 'models/w/arms1.glb', null, { keepSkin: true }).then((m) => {
+    if (m.boneCount > 0) {
+      m.inst = new CharInstance(m);
+      const idle = resolveClip(m, 'Idle') || Object.keys(m.clips).find((k) => /idle|grip/i.test(k)) || Object.keys(m.clips)[0];
+      if (idle) m.inst.play(idle, 10);
+      m.inst.blend = 1;
+      if (m.inst.update) m.inst.update(0.016, G.R.gl);
+    }
+    m.fit = vmFitSkinned(m, m.inst, 0.45 + WM_ARMLEN) || vmFit(m, 0.6);
+    // مقاس الإيد اليمين لوحدها (ساعد + كف) عشان نعايرها على قبضة السلاح
+    const rp = m.prims.filter((pr, i) => i > 0);
+    if (rp.length) m.fitR = vmFitSkinned({ prims: rp }, m.inst, 0.5) || m.fit;
+    G.warms = m;
+  }).catch(() => {});
+}
+
+// مصفوفة السلاح: توسيط المجسم على الأصل + لفّه بحيث الماسورة تتجه لقدام (-z)
+function vmModelMatrix(base, fit, yaw, pitch, roll, mul) {
+  const s = fit.s * (mul || 1);
+  const T = M4.compose(M4.create(), [-fit.c[0], -fit.c[1], -fit.c[2]], 0, 1, 0, 0);
+  const S = M4.compose(M4.create(), [0, 0, 0], 0, s, 0, 0);
+  const Rm = M4.compose(M4.create(), [0, 0, 0], yaw, 1, pitch || 0, roll || 0);
+  const M = M4.multiply(M4.create(), M4.multiply(M4.create(), Rm, S), T);
+  return M4.multiply(M4.create(), base, M);
+}
+
 // اختيار مجسم حسب نوع الزومبي
 const CLIP_ALIAS = {
   'Idle': ['Idle', 'Zombie Idle', 'Idle_Neutral'],
@@ -490,10 +652,11 @@ function newGame() {
   p.crouch = 0; p.sprint = 0; p.bob = 0; p.bobAmt = 0; p.regenT = 0;
   p.ads = 0; p.lastHitT = -99;
 
-  G.weapons = WEAPONS.map((w, i) => ({
-    def: w, mag: w.mag, reserve: i === 0 ? w.reserveMax : 0, owned: i === 0
+  // كل الأسلحة مفتوحة من أول الماتش — مفيش شراء ولا نقاط
+  G.weapons = WEAPONS.map((w) => ({
+    def: w, mag: w.mag, reserve: w.reserveMax, owned: true
   }));
-  G.cur = 0; G.fireT = 0; G.reloadT = 0; G.reloading = false;
+  G.cur = 2; G.fireT = 0; G.reloadT = 0; G.reloading = false;
   G.recoilKick = 0; G.recoilPitch = 0; G.recoilYaw = 0; G.spreadHeat = 0;
   G.zombies = []; G.pickups = []; G.particles = []; G.tracers = [];
   G.decals = []; G.floats = [];
@@ -655,9 +818,11 @@ function updateWeapon(dt) {
   if (G.switchT > 0) G.switchT -= dt;
 }
 
+// (اختبارات) نصدّر الدالة عشان نبدّل السلاح من الكونسول
+G.switchWeapon = (i) => switchWeapon(i);
 function switchWeapon(i) {
   if (i === G.cur || G.switchT > 0) return;
-  if (G.weapons[i] && !G.weapons[i].owned) { toast('السلاح ده لسه مشتريتوش'); return; }
+  if (G.weapons[i] && !G.weapons[i].owned) { G.weapons[i].owned = true; }
   G.cur = i;
   G.switchT = 0.35;
   G.reloading = false;
@@ -1699,20 +1864,93 @@ function drawViewmodel() {
   const bobY = Math.cos(p.bob * 2) * 0.011 * p.bobAmt;
   const ads = p.ads;
 
-  let ox = lerp(0.235, 0.0, ads) + bobX * (1 - ads * 0.8);
-  let oy = lerp(-0.265, -0.115, ads) + bobY * (1 - ads * 0.8);
-  let oz = lerp(-0.46, -0.40, ads) + kick * 0.055;
-  let rx = kick * 0.42 + (G.reloading ? Math.sin(Math.min(1, (1 - G.reloadT / w.def.reload)) * Math.PI) * 0.5 : 0);
-  let ry = -G.recoilYaw * 0.35;
-  let rz = kick * 0.1;
+  const rx = kick * 0.42 + (G.reloading ? Math.sin(Math.min(1, (1 - G.reloadT / w.def.reload)) * Math.PI) * 0.5 : 0);
+  const ry = -G.recoilYaw * 0.35;
+  const rz = kick * 0.1;
   let oySwitch = 0;
   if (G.switchT > 0) oySwitch = -G.switchT * 0.45;
 
+  const tint = G.powerups.instakill > 0 ? [1.0, 0.75, 0.7] : [1, 1, 1];
+  const wm = G.wmodels && G.wmodels[w.def.id];
+
+  if (wm && wm.fit) {
+    // مسار السلاح الحقيقي (GLB) — كاميرا أضيق للسلاح بس، عشان ما يتمطش
+    const wp = WM_POS[w.def.id] || WM_POS.rifle;
+    let gx = wp[0] * (1 - ads * 0.55) + bobX * (1 - ads * 0.8);
+    let gy = wp[1] * (1 - ads * 0.30) + bobY * (1 - ads * 0.8) + oySwitch;
+    let gz = wp[2] + kick * 0.05;
+    const ori = WM_ORI[w.def.id] || WM_ORI.rifle;
+    let yaw = ori.yaw;
+    let pitch = ori.pitch;
+    let mul = ori.mul;
+    let roll = ori.roll;
+    const tune = window.__WMTUNE;
+    if (tune) {
+      if (tune.ox !== undefined) { gx = tune.ox; gy = tune.oy; gz = tune.oz; }
+      if (tune.yaw !== undefined) yaw = tune.yaw;
+      if (tune.pitch !== undefined) pitch = tune.pitch;
+      if (tune.mul !== undefined) mul = tune.mul;
+      if (tune.roll !== undefined) roll = tune.roll;
+    }
+    const glocal = M4.create();
+    M4.compose(glocal, [gx, gy, gz], ry - 0.06, 1.0, rx + 0.045, rz);
+    const gbase = M4.multiply(M4.create(), invView, glocal);
+
+    const prevVP = G.R.curVP;
+    const vmProj = M4.perspective(M4.create(), VM_FOV * Math.PI / 180, G.R.w / G.R.h, 0.02, 12);
+    G.R.curVP = M4.multiply(M4.create(), vmProj, G.R.view);
+
+    if (wm.inst && !wm.frozen) wm.inst.update(G.rawDt || 0.016, G.R.gl);
+    const gm = vmModelMatrix(gbase, wm.fit, yaw, pitch, roll, mul);
+    for (const prim of wm.prims) {
+      let pm = gm, pi = wm.inst || null;
+      if (prim.boneAttach && wm.inst && wm.inst.world) {
+        const rel = M4.multiply(M4.create(), wm.inst.world[prim.boneAttach.node], prim.boneAttach.invBind);
+        pm = M4.multiply(M4.create(), M4.multiply(M4.create(), gm, rel), prim.nodeMat);
+        pi = null; // المجسم مش بالعظام، فمينفعش نمرر العظام تاني
+      } else if (prim.nodeMat) {
+        pm = M4.multiply(M4.create(), gm, prim.nodeMat);
+      }
+      G.R.drawChar(prim, pi, pm, { shiny: 0.5, tint, vm: true });
+    }
+    // الأسلحة اللي من غير إيدين: نركّب الإيدين المشتركة
+    if (WM_ARMS_ON && G.warms && G.warms.fit && !WM_HANDS[w.def.id]) {
+      if (G.warms.inst) G.warms.inst.update(G.rawDt || 0.016, G.R.gl);
+      const at = window.__ARMTUNE || {};
+      // الإيدين ليها وضعها المستقل: مش بتلف مع السلاح
+      let agx = gx + (at.ox || 0), agy = gy + (at.oy || 0), agz = gz + (at.oz || 0);
+      const alocal = M4.create();
+      M4.compose(alocal, [agx, agy, agz], ry - 0.06, 1.0, rx + 0.045, rz);
+      const abase = M4.multiply(M4.create(), invView, alocal);
+      const afit = (at.right && G.warms.fitR) || G.warms.fit;
+      const am = vmModelMatrix(abase, afit,
+        at.yaw !== undefined ? at.yaw : 0,
+        at.pitch !== undefined ? at.pitch : 0,
+        at.roll || 0,
+        at.mul !== undefined ? at.mul : 1);
+      for (const prim of G.warms.prims) {
+        let pm = am, pi = G.warms.inst || null;
+        if (prim.boneAttach && G.warms.inst && G.warms.inst.world) {
+          const rel = M4.multiply(M4.create(), G.warms.inst.world[prim.boneAttach.node], prim.boneAttach.invBind);
+          pm = M4.multiply(M4.create(), M4.multiply(M4.create(), am, rel), prim.nodeMat);
+          pi = null;
+        } else if (prim.nodeMat) {
+          pm = M4.multiply(M4.create(), am, prim.nodeMat);
+        }
+        G.R.drawChar(prim, pi, pm, { shiny: 0.35, tint, vm: true });
+      }
+    }
+    G.R.curVP = prevVP;
+    return;
+  }
+
+  // البديل الكودي لو المجسم ما اتحمّلش
+  const ox = lerp(0.235, 0.0, ads) + bobX * (1 - ads * 0.8);
+  const oy = lerp(-0.265, -0.115, ads) + bobY * (1 - ads * 0.8);
+  const oz = lerp(-0.46, -0.40, ads) + kick * 0.055;
   const local = M4.create();
   M4.compose(local, [ox, oy + oySwitch, oz], ry - 0.06, 1.0, rx + 0.045, rz);
   const model = M4.multiply(M4.create(), invView, local);
-
-  const tint = G.powerups.instakill > 0 ? [1.0, 0.75, 0.7] : [1, 1, 1];
   G.R.drawMesh(G.meshes['w_' + w.def.id], model, { shiny: 0.55, tint, vm: true });
 }
 // ---------------------------------------------------------------------
@@ -1877,9 +2115,6 @@ function showGameOver() {
 const SHOP_ITEMS = [
   { id: 'ammo', name: 'ذخيرة كاملة', desc: 'كل الأسلحة اللي معاك', price: 400 },
   { id: 'health', name: 'صحة كاملة', desc: 'ترجع 100%', price: 800 },
-  { id: 'shotgun', name: 'شوزن', desc: 'قريب وقوي', price: 1200 },
-  { id: 'rifle', name: 'بندقية', desc: 'دقيقة من بعيد', price: 1600 },
-  { id: 'sniper', name: 'قناصة', desc: 'ضربة واحدة', price: 2200 },
   { id: 'gate', name: 'مفتاح البوابة', desc: 'يفتح المنطقة الجديدة', price: 2500 }
 ];
 
