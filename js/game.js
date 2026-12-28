@@ -286,18 +286,19 @@ const FALLBACK_CHAR = {
 
 // كل نوع زومبي بيستخدم أي مجسم وبأي مقاس زيادة
 // مجسم واحد لكل الأنواع (توفير في التحميل على النت البطيء) — التنويع باللون والحجم
+// كل نوع ليه مجسمه الحقيقي — الأربع مجسمات موجودة في الريبو ومحمّلة
 const ZCHAR = {
   walker: { char: 'walker', scale: 1.00 },
-  runner: { char: 'walker', scale: 0.94 },
-  brute: { char: 'walker', scale: 1.13 },
-  boss: { char: 'walker', scale: 1.40 }
+  runner: { char: 'runner', scale: 0.97 },
+  brute: { char: 'brute', scale: 1.05 },
+  boss: { char: 'soldier', scale: 1.10 }
 };
 
 // ---------------------------------------------------------------------
 //  تحميل الشخصيات: مجسم واحد بس في الأول (عشان النت البطيء)، والباقي عند الطلب
 //  MAX_CHARS = أقصى عدد مجسمات مقيمة في الذاكرة في نفس الوقت
 // ---------------------------------------------------------------------
-const MAX_CHARS = 3;
+const MAX_CHARS = 4;
 
 function charUrl(cfg) {
   // جودة الشخصيات: lite (افتراضي، مناسب للنت البطيء) أو full
@@ -352,6 +353,13 @@ async function loadCharacters() {
   }
   G.models.done = true;
   for (const z of G.zombies) attachModel(z);
+  // باقي الأنواع في الخلفية: التحميل مش بيستنى، وأول ما يوصل نوع بيتلبّس لصاحبه
+  setTimeout(() => {
+    for (const k in ZCHAR) {
+      const ch = ZCHAR[k].char;
+      if (ch && ch !== first) loadChar(ch).catch(() => {});
+    }
+  }, 1500);
 }
 
 // اختيار مجسم حسب نوع الزومبي
@@ -407,7 +415,7 @@ function attachModel(z) {
   z.inst = new CharInstance(m);
   const idle = resolveClip(m, 'Idle');
   if (idle) z.inst.play(idle, 10);
-  z.modelName = name;
+  z.modelName = zc.char;
 }
 
 function applySettings() {
