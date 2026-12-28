@@ -757,7 +757,7 @@ WORLD.build = function (gl) {
     floor: fb.build(gl),
     sky: WORLD.buildSky(gl),
     colliders, lights, spawns, nav, navRects,
-    playerStart: [0, 0, 22],
+    playerStart: [0, 0, 16],
     size: 68
   };
 };
