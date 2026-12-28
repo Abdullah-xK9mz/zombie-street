@@ -159,6 +159,7 @@ WORLD.build = function (gl) {
   // ------------------------------------------------------------------
   //  الأرض: أسفلت عاكس + أرصفة
   // ------------------------------------------------------------------
+  fb.mat = 4;   // أسفلت
   for (let i = -H; i < H; i += 8) {
     for (let j = -H; j < H; j += 8) {
       const sh = 0.9 + ((i * 7 + j * 13) % 5) * 0.025;
@@ -169,9 +170,11 @@ WORLD.build = function (gl) {
 
   // أرصفة عالية 0.14 على جنب الشارع الرئيسي
   const sidewalk = (x0, z0, x1, z1) => {
+    mb.mat = 8;   // بلاط رصيف
     solid((x0 + x1) / 2, 0.07, (z0 + z1) / 2, x1 - x0, 0.14, z1 - z0, MC.walk, { ao: 0.95 });
     deco((x0 + x1) / 2, 0.145, (z0 + z1) / 2, x1 - x0, 0.01, z1 - z0, MC.walkEdge, { ao: 1 });
     walkArea(x0, z0, x1, z1, 0.14);
+    mb.mat = 1;
   };
   sidewalk(-8, -34, -6, 34);      // رصيف غرب الشارع
   sidewalk(6, -34, 8, 34);        // رصيف شرق الشارع
@@ -182,6 +185,7 @@ WORLD.build = function (gl) {
   //  مبنى شمال غرب: سكني مهدوم، أوضتين + صالة
   // ------------------------------------------------------------------
   const NW = { x0: -32, z0: -33, x1: -8, z1: -17, h: 3.6 };
+  mb.mat = 3;   // طوب أحمر
   // الجدران الخارجية بفتحات (باب على الشارع + شبابيك)
   room(NW.x0, NW.z0, NW.x1, NW.z1, NW.h, {
     col: MC.brick, th: 0.4, ceiling: false,
@@ -209,6 +213,7 @@ WORLD.build = function (gl) {
   //  مبنى شمال شرق: مستودع كبير + ممر عالي (catwalk)
   // ------------------------------------------------------------------
   const NE = { x0: 8, z0: -33, x1: 32, z1: -17, h: 5.4 };
+  mb.mat = 1;   // خرسانة
   room(NE.x0, NE.z0, NE.x1, NE.z1, NE.h, {
     col: MC.concrete, th: 0.45, ceiling: true, ceilCol: MC.metalD,
     openings: {
@@ -236,6 +241,7 @@ WORLD.build = function (gl) {
   //  مبنى جنوب غرب: دكان + أوضة ورا
   // ------------------------------------------------------------------
   const SW = { x0: -32, z0: -4, x1: -8, z1: 16, h: 3.4 };
+  mb.mat = 2;   // محارة
   room(SW.x0, SW.z0, SW.x1, SW.z1, SW.h, {
     col: MC.plaster, th: 0.35, ceiling: true, ceilCol: MC.woodD,
     openings: {
@@ -258,6 +264,7 @@ WORLD.build = function (gl) {
   //  مبنى جنوب شرق: بيت بحوش + سطح
   // ------------------------------------------------------------------
   const SE = { x0: 8, z0: -4, x1: 32, z1: 16, h: 3.4 };
+  mb.mat = 3;   // طوب أحمر
   room(SE.x0, SE.z0, SE.x1, SE.z1, SE.h, {
     col: MC.brick, th: 0.35, ceiling: true, ceilCol: MC.woodD,
     openings: {
@@ -282,6 +289,7 @@ WORLD.build = function (gl) {
   walkArea(8.4, -3.6, 31.6, 15.6, 3.7);   // السطح
 
   // ------------------------------------------------------------------
+  mb.mat = 1;
   //  جنوب الخريطة: ساحة ببوابة
   // ------------------------------------------------------------------
   wallGaps(-34, 30, 34, 30, 0, 4.2, 0.5, MC.concreteD,
@@ -312,6 +320,7 @@ WORLD.build = function (gl) {
 
   // عربية محروقة
   const car = (x, z, rotY, burnt) => {
+    mb.mat = 5;   // معدن
     const body = burnt ? MC.burnt : [0.22, 0.26, 0.30];
     solid(x, 0.55, z, 1.9, 0.55, 4.2, body, { rotY, ao: 0.85 });
     deco(x, 1.05, z - 0.2, 1.7, 0.55, 2.0, burnt ? [0.07, 0.07, 0.08] : [0.18, 0.22, 0.26], { rotY, ao: 0.9 });
@@ -327,6 +336,7 @@ WORLD.build = function (gl) {
   car(-12, -10, 1.45, true);
   car(14, 24, 0.5, false);
   car(-2.5, -26, 0.02, true);
+  mb.mat = 1;   // رجوع للخرسانة
 
   // حتت ردم
   const rubble = (x, z, s) => {
@@ -342,11 +352,13 @@ WORLD.build = function (gl) {
 
   // حواجز خشب
   const barricade = (x, z, rotY) => {
+    mb.mat = 6;
     solid(x, 0.55, z, 2.6, 1.1, 0.25, MC.wood, { rotY, ao: 0.8 });
     for (let i = 0; i < 3; i++) {
       deco(x, 0.25 + i * 0.38, z, 2.6, 0.22, 0.3, MC.woodD, { rotY, ao: 0.75 });
     }
   };
+  mb.mat = 1;
   barricade(-5.6, -6.5, 0.1); barricade(5.8, 16.5, -0.15); barricade(-5.4, 26, 0.05);
 
   // أكياس رمل
@@ -530,10 +542,10 @@ WORLD.build = function (gl) {
   const sign = (x, z, w, h, col, emi, rotY) => {
     deco(x, 3.0, z, w, h, 0.12, col, { rotY, emi, ao: 1 });
   };
-  sign(-7.85, -8, 3.4, 0.9, [0.95, 0.35, 0.20], 1.1, 0);
-  sign(7.85, -2, 3.0, 0.8, [0.25, 0.75, 0.95], 1.0, 0);
-  sign(-7.85, 18, 2.6, 0.7, [0.95, 0.80, 0.25], 1.0, 0);
-  sign(7.85, 21, 3.2, 0.85, [0.85, 0.30, 0.65], 1.0, 0);
+  sign(-7.85, -8, 3.4, 0.9, [0.62, 0.26, 0.15], 0.55, 0);
+  sign(7.85, -2, 3.0, 0.8, [0.22, 0.42, 0.50], 0.5, 0);
+  sign(-7.85, 18, 2.6, 0.7, [0.58, 0.50, 0.22], 0.45, 0);
+  sign(7.85, 21, 3.2, 0.85, [0.42, 0.24, 0.36], 0.4, 0);
 
   // حواجز شرطة
   const policeBarrier = (x, z, rotY) => {
@@ -754,4 +766,3 @@ WORLD.groundAt = function (colliders, x, z, r, feetY) {
   }
   return best;
 };
-
