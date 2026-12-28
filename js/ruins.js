@@ -636,9 +636,9 @@ WORLD.ruinPass = function (ctx) {
   // ==================================================================
   mb.mat = 0;   // نباتات: لون فيرتكس بس
   // عشب على الأرصفة والشقوق (على طول الشارع)
-  for (let z = -33; z < 33; z += 1.4) {
-    if (Math.random() < 0.72) h.grassPatch(-7.0 + rand(-0.7, 0.7), z + rand(-0.6, 0.6), rand(0.35, 1.0), 7);
-    if (Math.random() < 0.72) h.grassPatch(7.0 + rand(-0.7, 0.7), z + rand(-0.6, 0.6), rand(0.35, 1.0), 7);
+  for (let z = -33; z < 33; z += 1.9) {
+    if (Math.random() < 0.72) h.grassPatch(-7.0 + rand(-0.7, 0.7), z + rand(-0.6, 0.6), rand(0.35, 1.0), 6);
+    if (Math.random() < 0.72) h.grassPatch(7.0 + rand(-0.7, 0.7), z + rand(-0.6, 0.6), rand(0.35, 1.0), 6);
     if (Math.random() < 0.30) h.tuft(rand(-5.5, 5.5), z + rand(-0.6, 0.6), rand(0.2, 0.45));
   }
   // عشب في الشارع العرضي
@@ -652,10 +652,10 @@ WORLD.ruinPass = function (ctx) {
   h.grassPatch(24, 24, 3.0, 5);
   h.grassPatch(0, 29, 2.6, 5);
   // شريط عشب كثيف على طول الأرصفة (الحتة اللي بتبان من بعيد)
-  for (let z = -33; z < 33; z += 0.55) {
+  for (let z = -33; z < 33; z += 1.1) {
     const w1 = 0.55 + Math.random() * 0.55, w2 = 0.55 + Math.random() * 0.55;
-    h.grassPatch(-6.5 + rand(-0.35, 0.35), z, w1, 26);
-    h.grassPatch(6.5 + rand(-0.35, 0.35), z, w2, 26);
+    h.grassPatch(-6.5 + rand(-0.35, 0.35), z, w1, 15);
+    h.grassPatch(6.5 + rand(-0.35, 0.35), z, w2, 15);
   }
   // عشب على حواف الشارع نفسه (بين الأسفلت والرصيف)
   for (let z = -32; z < 32; z += 1.1) {
