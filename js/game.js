@@ -1902,7 +1902,10 @@ function drawViewmodel() {
 
     if (wm.inst && !wm.frozen) wm.inst.update(G.rawDt || 0.016, G.R.gl);
     const gm = vmModelMatrix(gbase, wm.fit, yaw, pitch, roll, mul);
-    for (const prim of wm.prims) {
+    const hide = window.__WMHIDE || [];
+    for (let pi2 = 0; pi2 < wm.prims.length; pi2++) {
+      const prim = wm.prims[pi2];
+      if (hide.indexOf(pi2) >= 0) continue; // (اختبارات) إخفاء بريم معيّن
       let pm = gm, pi = wm.inst || null;
       if (prim.boneAttach && wm.inst && wm.inst.world) {
         const rel = M4.multiply(M4.create(), wm.inst.world[prim.boneAttach.node], prim.boneAttach.invBind);
@@ -1911,7 +1914,7 @@ function drawViewmodel() {
       } else if (prim.nodeMat) {
         pm = M4.multiply(M4.create(), gm, prim.nodeMat);
       }
-      G.R.drawChar(prim, pi, pm, { shiny: 0.5, tint, vm: true });
+      G.R.drawChar(prim, pi, pm, { shiny: 0.22, tint, vm: true });
     }
     // الأسلحة اللي من غير إيدين: نركّب الإيدين المشتركة
     if (WM_ARMS_ON && G.warms && G.warms.fit && !WM_HANDS[w.def.id]) {
