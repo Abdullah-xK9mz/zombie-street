@@ -78,7 +78,7 @@ const G = {
 //  3) الإعدادات (تتحفظ في المتصفح)
 // ---------------------------------------------------------------------
 const DEFAULT_SETTINGS = {
-  sens: 1.0, fov: 68, volume: 0.8, quality: 'auto', invertY: false, reflect: true, showFps: false,
+  sens: 1.0, fov: 68, volume: 0.8, quality: 'auto', resScale: 'auto', invertY: false, reflect: true, showFps: false,
   charQuality: 'lite',  // lite = مجسمات أخف للنت البطيء | high = النسخة الكاملة
   inputMode: 'auto'     // auto | touch | kbm
 };
@@ -421,12 +421,50 @@ function attachModel(z) {
   z.modelName = zc.char;
 }
 
+// تظبيط دقة الرسم لوحده: لو المتوسط وطى تحت 45 فريم/ثانية ننزل درجة،
+// ولو رجع فوق 58 لمدة 6 ثواني نطلع درجة تاني
+const RS_STEPS = [1.0, 0.85, 0.75, 0.6];
+function applyScale() {
+  if (!G.R) return;
+  G.R.renderScale = G.autoScale || 0.9;
+  G.R.fbReady = false;
+  G.R.resize(window.innerWidth, window.innerHeight);
+}
+function autoScaleTick(rawDt) {
+  const s = G.settings;
+  if ((s.resScale || 'auto') !== 'auto') return;
+  if (G.state !== 'playing') return;
+  G.autoT = (G.autoT || 0) + rawDt;
+  G.autoF = (G.autoF || 0) + 1;
+  if (G.autoT < 2) return;
+  const fps = G.autoF / G.autoT;
+  G.autoT = 0; G.autoF = 0;
+  const cur = G.autoScale || 0.9;
+  let idx = 0, best = 9;
+  for (let i = 0; i < RS_STEPS.length; i++) {
+    const d = Math.abs(RS_STEPS[i] - cur);
+    if (d < best) { best = d; idx = i; }
+  }
+  if (fps < 45 && idx < RS_STEPS.length - 1) {
+    G.autoScale = RS_STEPS[idx + 1]; G.autoGood = 0; applyScale();
+  } else if (fps > 58 && idx > 0) {
+    G.autoGood = (G.autoGood || 0) + 1;
+    if (G.autoGood >= 3) { G.autoScale = RS_STEPS[idx - 1]; G.autoGood = 0; applyScale(); }
+  } else {
+    G.autoGood = 0;
+  }
+}
+
 function applySettings() {
   const s = G.settings;
   const r = G.R;
-  r.renderScale = s.quality === 'low' ? 0.7 : (s.quality === 'high' ? 1.0 : 0.9);
-  // على الموبايل: دقة أقل تلقائيًا عشان تفضل قابلة للعب
-  if (G.IN && G.IN.isTouch && s.quality === 'auto') r.renderScale = 0.62;
+  // دقة الرسم: تلقائي (بتنزل لوحدها لو الـ FPS وطى) أو رقم ثابت من الإعدادات
+  const rsPref = s.resScale || 'auto';
+  if (rsPref === 'auto') {
+    r.renderScale = G.autoScale || ((G.IN && G.IN.isTouch) ? 0.62 : 0.9);
+  } else {
+    r.renderScale = parseFloat(rsPref) || 1;
+  }
   r.reflectOn = !!s.reflect;
   if (s.quality === 'low') r.reflScale = 0.35;
   else if (s.quality === 'high') r.reflScale = 0.6;
@@ -1710,7 +1748,7 @@ function setupMenus() {
 
   // إعدادات
   const s = G.settings;
-  const sens = $('setSens'), fov = $('setFov'), vol = $('setVol'), qual = $('setQuality'), refl = $('setReflect'), inv = $('setInvert'), fpsc = $('setFps');
+  const sens = $('setSens'), fov = $('setFov'), vol = $('setVol'), qual = $('setQuality'), refl = $('setReflect'), inv = $('setInvert'), fpsc = $('setFps'), rsel = $('setRes');
   const inp = $('setInput');
   sens.value = s.sens; fov.value = s.fov; vol.value = Math.round(s.volume * 100); qual.value = s.quality; refl.checked = s.reflect; inv.checked = s.invertY; fpsc.checked = s.showFps;
   if (inp) { inp.value = s.inputMode || 'auto'; inp.onchange = () => { s.inputMode = inp.value; applyInputMode(); saveSettings(); }; }
@@ -1718,6 +1756,17 @@ function setupMenus() {
   fov.oninput = () => { s.fov = parseInt(fov.value, 10); saveSettings(); };
   vol.oninput = () => { s.volume = parseInt(vol.value, 10) / 100; G.A.setVolume(s.volume); saveSettings(); };
   qual.onchange = () => { s.quality = qual.value; applySettings(); saveSettings(); };
+  if (rsel) {
+    rsel.value = s.resScale || 'auto';
+    rsel.onchange = () => {
+      s.resScale = rsel.value;
+      if (s.resScale === 'auto') G.autoScale = (G.IN && G.IN.isTouch) ? 0.62 : 0.9;
+      else G.autoScale = parseFloat(s.resScale) || 1;
+      applySettings();
+      applyScale();
+      saveSettings();
+    };
+  }
   refl.onchange = () => { s.reflect = refl.checked; applySettings(); saveSettings(); };
   inv.onchange = () => { s.invertY = inv.checked; saveSettings(); };
   fpsc.onchange = () => { s.showFps = fpsc.checked; saveSettings(); };
@@ -1972,7 +2021,8 @@ function perfTick(dt) {
     'draws ' + st.dc + '\n' +
     'tris ' + Math.round(st.tri / 1000) + 'k\n' +
     'heap ' + mem + '\n' +
-    'bevel ' + (window.__NOBEVEL ? 'off' : 'on');
+    'bevel ' + (window.__NOBEVEL ? 'off' : 'on') + '\n' +
+    'scale ' + (G.R ? (G.R.renderScale || 1).toFixed(2) : '?');
 }
 
 function updateHUD(dt) {
@@ -2175,6 +2225,7 @@ function frame(now) {
   render();
   updateHUD(dt);
   if (G.perf && G.perf.on) perfTick(rawDt);
+  autoScaleTick(rawDt);
 }
 
 function onResize() {
