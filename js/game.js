@@ -274,6 +274,29 @@ const CHARACTERS = {
     clips: { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', bite: 'Bite', hit: 'Hit', death: 'Death', scream: 'Scream' },
     scale: 1.0, yawOffset: 0, yOffset: 0
   },
+  // ===== Quaternius من poly.pizza (CC0 / CC BY) — أنيميشن أصلي، مش معاد توجيهه =====
+  // qz1: نحيف طويل — https://poly.pizza/m/VlXjG0N8Eg (CC0)
+  qz_thin: {
+    url: 'models/z/qz1.glb',
+    clips: { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Idle_Attack', bite: 'Idle_Attack', hit: 'HitReact', death: 'Death', scream: 'Punch' },
+    scale: 1.0, yawOffset: 0, yOffset: 0
+  },
+  // qz2: صغير سريع محدّب — https://poly.pizza/m/JoBvxIUpZP (CC0)
+  qz_fast: {
+    url: 'models/z/qz2.glb',
+    clips: { idle: 'EnemyArmature|EnemyArmature|EnemyArmature|Idle', walk: 'EnemyArmature|EnemyArmature|EnemyArmature|Walk',
+      run: 'EnemyArmature|EnemyArmature|EnemyArmature|Run', attack: 'EnemyArmature|EnemyArmature|EnemyArmature|Attack',
+      bite: 'EnemyArmature|EnemyArmature|EnemyArmature|Attack', hit: 'EnemyArmature|EnemyArmature|EnemyArmature|HitRecieve',
+      death: 'EnemyArmature|EnemyArmature|EnemyArmature|Death' },
+    scale: 1.0, yawOffset: 0, yOffset: 0
+  },
+  // qz3: تقيل — https://poly.pizza/m/jkrEvQZb8J (CC BY)
+  qz_heavy: {
+    url: 'models/z/qz3.glb',
+    clips: { idle: 'Zombie|ZombieIdle', walk: 'Zombie|ZombieWalk', run: 'Zombie|ZombieRun',
+      attack: 'Zombie|ZombieBite', bite: 'Zombie|ZombieBite', hit: 'Zombie|ZombieIdle', death: 'Zombie|ZombieIdle' },
+    scale: 1.0, yawOffset: 0, yOffset: 0
+  },
   soldier: {
     url: 'models/z/lite/zombie-soldier.glb',
     clips: { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', bite: 'Bite', hit: 'Hit', death: 'Death', scream: 'Scream' },
@@ -293,9 +316,9 @@ const FALLBACK_CHAR = {
 // مجسم واحد لكل الأنواع (توفير في التحميل على النت البطيء) — التنويع باللون والحجم
 // كل نوع ليه مجسمه الحقيقي — الأربع مجسمات موجودة في الريبو ومحمّلة
 const ZCHAR = {
-  walker: { char: 'walker', scale: 1.00 },
-  runner: { char: 'runner', scale: 0.97 },
-  brute: { char: 'brute', scale: 1.05 },
+  walker: { char: 'qz_thin', scale: 1.00 },
+  runner: { char: 'qz_fast', scale: 0.97 },
+  brute: { char: 'qz_heavy', scale: 1.05 },
   boss: { char: 'soldier', scale: 1.10 }
 };
 
@@ -553,6 +576,15 @@ function resolveClip(model, name) {
   if (model.clipMap && model.clipMap[name] && model.clips[model.clipMap[name]]) return model.clipMap[name];
   const opts = CLIP_ALIAS[name] || [name];
   for (const o of opts) if (model.clips[o]) return o;
+  // مطابقة جزئية: أسماء Quaternius فيها بادئة (Zombie|ZombieWalk / EnemyArmature|Walk)
+  const keys = Object.keys(model.clips);
+  for (const o of opts) {
+    const re = new RegExp('(^|[|_\\s])' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
+    for (const k of keys) if (re.test(k)) return k;
+  }
+  for (const o of opts) {
+    for (const k of keys) if (k.toLowerCase().indexOf(o.toLowerCase()) >= 0) return k;
+  }
   return null;
 }
 
