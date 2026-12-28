@@ -183,11 +183,12 @@ const FALLBACK_CHAR = {
 };
 
 // كل نوع زومبي بيستخدم أي مجسم وبأي مقاس زيادة
+// مجسم واحد لكل الأنواع (توفير في التحميل على النت البطيء) — التنويع باللون والحجم
 const ZCHAR = {
   walker: { char: 'walker', scale: 1.00 },
-  runner: { char: 'runner', scale: 1.00 },
-  brute: { char: 'brute', scale: 1.00 },
-  boss: { char: 'soldier', scale: 1.05 }
+  runner: { char: 'walker', scale: 0.94 },
+  brute: { char: 'walker', scale: 1.22 },
+  boss: { char: 'walker', scale: 1.40 }
 };
 
 // ---------------------------------------------------------------------
@@ -734,7 +735,7 @@ function spawnZombie(type, at) {
     scale: t.scale, radius: t.radius, dmg: t.dmg * (1 + (r - 1) * 0.05),
     state: 'chase', attackT: 0, attackCd: rand(0, 0.7),
     walk: rand(0, 6.28), hitFlash: 0, stagger: 0,
-    dead: false, deathT: 0, variant: randInt(0, 2),
+    dead: false, deathT: 0, variant: randInt(0, 2), tint: ztint(type),
     growlT: rand(1, 5), riseT: 0.75, armRaise: 0
   };
   G.zombies.push(z);
