@@ -1254,7 +1254,7 @@ function buildEnv() {
     // في القائمة: كشاف دافي مسلّط على الزومبي (نفس إعدادات اللعب عشان الإضاءة تبان)
     flashPos: inMenu ? MENU_SPOT_POS : eye,
     flashDir: dir,
-    flashCol: inMenu ? [4.0, 3.6, 3.0] : [3.6, 3.3, 2.7],
+    flashCol: inMenu ? [4.0, 3.6, 3.0] : [1.75, 1.58, 1.28],
     flashOn: 1.0,
     flashInner: inMenu ? 0.88 : 0.94,
     flashOuter: inMenu ? 0.62 : 0.80,
